@@ -92,6 +92,10 @@ if (typeof document !== 'undefined') {
   const status = document.getElementById('status');
   const fillBtn = document.getElementById('fillPage');
 
+  document.getElementById('supportBtn').addEventListener('click', () => {
+    chrome.tabs.create({ url: 'https://github.com/sponsors/itspsr' });
+  });
+
   document.getElementById('openApp').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('app.html') });
     window.close();

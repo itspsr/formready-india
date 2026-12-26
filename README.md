@@ -6,6 +6,7 @@
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-orange">
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-success">
+  <a href="https://github.com/sponsors/itspsr"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor-itspsr-e11d48?logo=githubsponsors&logoColor=white"></a>
 </p>
 
 # FormReady India — Exam Photo, Signature & Form Helper
@@ -15,6 +16,8 @@ A free Chrome extension for Indian exam and job application forms.
 **The problem:** every form wants a photo of 20–50 KB and a signature of 10–20 KB at exact dimensions. Portals reject files that are too big *and* files that are too small. A 140×60 signature is naturally about 2.5 KB — so it gets rejected, and students end up uploading their photo and signature to random resizer websites.
 
 **FormReady India fixes it locally, in one click.** Nothing is uploaded, ever.
+
+<p align="center"><a href="https://github.com/sponsors/itspsr"><strong>&#9829; Sponsor FormReady India on GitHub</strong></a> — free forever, donations voluntary.</p>
 
 ## Features
 
