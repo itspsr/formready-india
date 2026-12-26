@@ -61,6 +61,14 @@ To try it now (developer mode):
 
 Preset corrections are the most valuable contribution: open an issue with the exam name, the exact size rule, and a link to the official notification.
 
+## FormReady Pro
+
+The core is **free forever**: all presets, exact-KB resizing, signature cleanup, documents-to-PDF and one autofill profile.
+
+**Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF fit under 100 KB–1 MB, multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
+
+Payment is by UPI/card via Dodo Payments; the license key arrives by email and is activated inside the extension. 7-day refund.
+
 ## Support
 
 FormReady India is free and open source. If it saved your application form, consider supporting its independent development:

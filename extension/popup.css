@@ -22,3 +22,5 @@ button:disabled { opacity: .55; cursor: default; }
 
 button.support { color:#be123c; border-color:#fecdd3; background:#fff1f2; }
 button.support:hover { border-color:#e11d48; }
+
+button.pro { color:#92400e; border-color:#fcd34d; background:#fffbeb; font-weight:600; }

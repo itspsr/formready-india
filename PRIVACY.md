@@ -22,3 +22,8 @@ None. No analytics, no advertising, no tracking, no third-party code, no remote 
 ## Contact
 
 Questions: sirpratik8826@gmail.com
+
+
+## Pro license check (only if you buy Pro)
+
+If you purchase FormReady Pro/Shop, the extension sends your license key to Dodo Payments (live.dodopayments.com) to activate it on your device, and re-checks it at most once a day. No photos, documents, profile data or payment details are ever sent. Free users make no network calls at all.

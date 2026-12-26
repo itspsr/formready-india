@@ -19,6 +19,9 @@
   <button class="tab active" data-tab="resize" role="tab">Photo &amp; Signature</button>
   <button class="tab" data-tab="docs" role="tab">Documents to PDF</button>
   <button class="tab" data-tab="profile" role="tab">My Profile (Autofill)</button>
+  <button class="tab" data-tab="batch" role="tab">Batch Set <span class="pro-badge">PRO</span></button>
+  <button class="tab" data-tab="tracker" role="tab">Form Tracker <span class="pro-badge">PRO</span></button>
+  <button class="tab" data-tab="pro" role="tab">&#9733; Go Pro</button>
 </nav>
 
 <main>
@@ -63,6 +66,11 @@
         <label class="check"><input id="cleanup" type="checkbox"> Signature cleanup — whiten paper, darken ink</label>
         <label class="slider">Cleanup strength <input id="threshold" type="range" min="120" max="245" value="205"></label>
         <label class="check"><input id="trim" type="checkbox"> Auto-trim empty borders (good for signatures)</label>
+        <label class="check"><input id="bgFix" type="checkbox"> Plain background fix <span class="pro-badge">PRO</span></label>
+        <label class="field">Background colour
+          <select id="bgColor"><option value="#ffffff">White</option><option value="#dbeafe">Light blue</option></select>
+        </label>
+        <button id="printSheet" type="button">Passport print sheet — 8 copies on A4 <span class="pro-badge">PRO</span></button>
       </div>
 
       <div class="card preview-card">
@@ -91,6 +99,9 @@
       </div>
       <ul id="docList" class="doc-list"></ul>
       <label class="slider">Quality <input id="docQuality" type="range" min="40" max="95" value="80"><span id="docQualityVal">80%</span></label>
+      <label class="field">Fit PDF under <span class="pro-badge">PRO</span>
+        <select id="pdfTargetKB"><option value="0">No limit (free)</option><option value="100">100 KB</option><option value="200">200 KB</option><option value="300">300 KB</option><option value="500">500 KB</option><option value="1000">1 MB</option></select>
+      </label>
       <button id="makePdf" class="primary big" disabled>Create PDF</button>
       <div id="pdfResult" class="result" hidden>
         <p id="pdfInfo"></p>
@@ -104,6 +115,12 @@
     <div class="card narrow">
       <h2>My profile for autofill</h2>
       <p class="note">Saved only in this browser (<code>chrome.storage.local</code>). On any application form, click the FormReady icon → <strong>Fill this form</strong>. Only empty fields are filled, nothing is submitted, and password / OTP / Aadhaar / PAN fields are always skipped. We deliberately do not store Aadhaar, PAN or passwords here.</p>
+      <div class="row">
+        <label class="field">Profile <select id="profileSelect"></select></label>
+        <button id="addProfile" type="button">+ New profile <span class="pro-badge">PRO</span></button>
+        <button id="exportProfile" type="button">Export backup <span class="pro-badge">PRO</span></button>
+        <label class="button-like">Import <input id="importProfile" type="file" accept="application/json" hidden></label>
+      </div>
       <form id="profileForm" class="profile-grid"></form>
       <div class="row">
         <button id="saveProfile" class="primary">Save profile</button>
@@ -112,10 +129,63 @@
       <p id="profileStatus" class="note" role="status"></p>
     </div>
   </section>
+  <!-- ============ BATCH (PRO) ============ -->
+  <section id="tab-batch" class="panel">
+    <div class="card narrow">
+      <h2>Batch set <span class="pro-badge">PRO</span></h2>
+      <p class="note">Photo, signature, thumb impression and declaration — resized to their exact KB ranges in one go and downloaded as one ZIP with portal-ready names (photo.jpg, signature.jpg…). Empty slots are skipped.</p>
+      <div id="batchSlots"></div>
+      <button id="makeBatch" class="primary big">Create batch ZIP</button>
+      <div id="batchResult" class="result" hidden>
+        <p id="batchInfo"></p>
+        <a id="batchDownload" class="download" download="formready-set.zip">Download formready-set.zip</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRACKER (PRO) ============ -->
+  <section id="tab-tracker" class="panel">
+    <div class="card narrow">
+      <h2>Form tracker <span class="pro-badge">PRO</span></h2>
+      <p class="note">Track exam forms and last dates so nothing expires on you. Stored only in this browser.</p>
+      <div class="row">
+        <label class="field">Exam / form name<input id="trackName" placeholder="e.g. SSC CGL 2027"></label>
+        <label class="field">Last date<input id="trackDate" type="date"></label>
+        <button id="addTrack" class="primary" type="button">Add</button>
+      </div>
+      <ul id="trackList" class="doc-list"></ul>
+    </div>
+  </section>
+
+  <!-- ============ PRO ============ -->
+  <section id="tab-pro" class="panel">
+    <div class="card narrow">
+      <h2>&#9733; FormReady Pro</h2>
+      <p class="note" id="proStatus">Checking your plan…</p>
+      <div class="plans">
+        <div class="plan"><h3>Free</h3><p class="price">₹0</p>
+          <ul><li>All exam presets, exact KB resize</li><li>Signature cleanup &amp; auto-trim</li><li>Documents to PDF</li><li>1 autofill profile</li></ul></div>
+        <div class="plan featured"><h3>Pro</h3><p class="price">₹399 <span>one-time, lifetime</span></p>
+          <ul><li>Batch set + ZIP (photo/signature/thumb/declaration)</li><li>PDF fit under 100 KB–1 MB</li><li>Multiple profiles + backup export/import</li><li>Passport print sheet (8 on A4)</li><li>Plain background fix</li><li>Form tracker with last-date countdown</li><li>2 devices · 7-day refund</li></ul>
+          <button id="buyPro" class="primary big">Get Pro — pay by UPI / card</button></div>
+        <div class="plan"><h3>Shop</h3><p class="price">₹999 <span>/ year</span></p>
+          <ul><li>Everything in Pro</li><li>For cyber cafés &amp; form-filling shops</li><li>Unlimited customer profiles</li><li>3 devices · 7-day refund</li></ul>
+          <button id="buyShop" class="primary big">Get Shop — pay by UPI / card</button></div>
+      </div>
+      <h3>Already bought? Activate your license key</h3>
+      <p class="note">Your key arrives by email after payment. Paste it here — it is verified once online with Dodo Payments, then Pro works offline. No payment details ever touch this extension.</p>
+      <div class="row">
+        <label class="field">License key<input id="licenseKey" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"></label>
+        <button id="activateLicense" class="primary" type="button">Activate</button>
+        <button id="deactivateLicense" type="button" hidden>Deactivate this device</button>
+      </div>
+      <p id="licenseStatus" class="note" role="status"></p>
+    </div>
+  </section>
 </main>
 
 <footer>
-  <p>FormReady India v0.1.0 · Free &amp; private by design · Presets checked against exam notices, December 2026 · Not affiliated with SSC, IBPS, UPSC, NTA or any exam body.</p>
+  <p>FormReady India v0.2.0 · Free &amp; private by design · Presets checked against exam notices, December 2026 · Not affiliated with SSC, IBPS, UPSC, NTA or any exam body.</p>
   <p>FormReady is free and open source. <a href="https://github.com/sponsors/itspsr" target="_blank" rel="noopener">&#9829; Support on GitHub Sponsors</a> · <a href="https://ko-fi.com/bharatboxcloud" target="_blank" rel="noopener">Ko-fi</a> · <a href="https://buymeacoffee.com/Bharatboxcloud" target="_blank" rel="noopener">Buy Me a Coffee</a></p>
 </footer>
 
