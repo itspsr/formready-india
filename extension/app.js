@@ -9,9 +9,9 @@
    any other business so another seller's key cannot unlock Pro. */
 const DODO = {
   apiBase: 'https://live.dodopayments.com',
-  businessId: '',
-  checkoutPro: '',
-  checkoutShop: '',
+  businessId: 'bus_0NuuxeDCGWsfmECke8VFd',
+  checkoutPro: 'https://checkout.dodopayments.com/buy/pdt_0NuuyBq75tPaErjmWjLJH?quantity=1',
+  checkoutShop: 'https://checkout.dodopayments.com/buy/pdt_0NuuyKVWNw9fGXjnlXf0R?quantity=1',
 };
 
 /* Presets checked against exam notices / guidelines, December 2026.
