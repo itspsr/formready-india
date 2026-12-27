@@ -17,6 +17,8 @@ A free Chrome extension for Indian exam and job application forms.
 
 **FormReady India fixes it locally, in one click.** Nothing is uploaded, ever.
 
+<p align="center"><a href="https://chromewebstore.google.com/detail/pffdgjadobbmeaegmdgkjheahghhjibl"><strong>&#11015; Add to Chrome — free on the Chrome Web Store</strong></a></p>
+
 <p align="center"><a href="https://github.com/sponsors/itspsr"><strong>&#9829; Sponsor FormReady India on GitHub</strong></a> — free forever, donations voluntary.</p>
 
 ## Features
@@ -42,9 +44,9 @@ No network calls, no analytics, no account, no ads, no remote code. Permissions 
 
 ## Install
 
-Chrome Web Store listing: coming soon.
+**[Add to Chrome (free)](https://chromewebstore.google.com/detail/pffdgjadobbmeaegmdgkjheahghhjibl)** — live on the Chrome Web Store.
 
-To try it now (developer mode):
+Or try it from source (developer mode):
 
 1. Download this repository and generate the icons: `python3 tools/make_icons.py` (needs Pillow).
 2. Open `chrome://extensions`, enable **Developer mode**.
@@ -67,7 +69,7 @@ The core is **free forever**: all presets, exact-KB resizing, signature cleanup,
 
 **Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF fit under 100 KB–1 MB, multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
 
-Payment is by UPI/card via Dodo Payments; the license key arrives by email and is activated inside the extension. 7-day refund.
+Payment is by UPI/card via Dodo Payments; the license key arrives by email and is activated inside the extension. 7-day refund. Note: Dodo checkout is pending payment/website verification, so Pro purchase may not be available yet — the free core works fully without it.
 
 ## Support
 
