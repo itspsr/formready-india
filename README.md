@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="FormReady India — exam photo and signature at the exact KB size" width="720"></p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.1.0-4f46e5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-4f46e5">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-16a34a">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-orange">
@@ -18,6 +18,8 @@ A free Chrome extension for Indian exam and job application forms.
 **FormReady India fixes it locally, in one click.** Nothing is uploaded, ever.
 
 <p align="center"><a href="https://chromewebstore.google.com/detail/pffdgjadobbmeaegmdgkjheahghhjibl"><strong>&#11015; Add to Chrome — free on the Chrome Web Store</strong></a></p>
+
+<p align="center">🌐 <a href="https://itspsr.github.io/formready-india/"><strong>Website</strong></a> · <a href="https://itspsr.github.io/formready-india/ssc-ibps-photo-signature-size.html">SSC/IBPS photo &amp; signature size guide</a></p>
 
 <p align="center"><a href="https://github.com/sponsors/itspsr"><strong>&#9829; Sponsor FormReady India on GitHub</strong></a> — free forever, donations voluntary.</p>
 
