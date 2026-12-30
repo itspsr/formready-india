@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="FormReady India — exam photo and signature at the exact KB size" width="720"></p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-4f46e5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.3.0-4f46e5">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-16a34a">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-orange">
@@ -35,7 +35,7 @@ A free Chrome extension for Indian exam and job application forms.
 - **Exact KB range, both ends** — binary-searches JPEG quality for the largest file under the cap; if maximum quality is still below the portal *minimum*, standard JPEG comment padding reaches the minimum with pixels unchanged (disclosed in the UI).
 - **Signature cleanup** — whiten the paper, darken the ink, auto-trim empty borders.
 - **Photo adjust** — zoom, reposition, brightness, contrast, fill/fit framing, live preview. Drag-drop or paste with Ctrl+V.
-- **Documents to PDF** — combine marksheet / ID / certificate images into one A4 PDF.
+- **PDF Toolkit** — images to PDF (A4/Letter, colour/grayscale/black-and-white document mode, page reorder) free; Pro adds compress any PDF to an exact KB target (100 KB–1 MB or custom), merge PDFs & images, split/extract & rotate pages, and exact-KB min+max range. Uses bundled pdf.js + pdf-lib, fully on-device. Compress re-encodes pages as images (text becomes a picture — best for scanned documents); merge/split copy pages without re-encoding.
 - **Profile autofill** — save name, parents' names, address and education once (browser-local only); one click fills *empty* fields on any form. It never submits. Password, OTP, Aadhaar, PAN and card fields are always skipped — and are never stored.
 
 ## Privacy
@@ -69,9 +69,9 @@ Preset corrections are the most valuable contribution: open an issue with the ex
 
 The core is **free forever**: all presets, exact-KB resizing, signature cleanup, documents-to-PDF and one autofill profile.
 
-**Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF fit under 100 KB–1 MB, multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
+**Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF Toolkit (compress to exact KB, merge, split/rotate), multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
 
-Payment is by UPI/card via Dodo Payments; the license key arrives by email and is activated inside the extension. 7-day refund. Note: Dodo checkout is pending payment/website verification, so Pro purchase may not be available yet — the free core works fully without it.
+Payment will be by UPI/card; the license key will arrive by email and is activated inside the extension. 7-day refund. **Note: Pro/Shop checkout is pending payment verification (Dodo Payments under review; Razorpay in review; Instamojo bridge pending), so Pro purchase may not be available yet — the free core works fully without it.**
 
 ## Support
 
