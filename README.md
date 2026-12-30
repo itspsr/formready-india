@@ -71,7 +71,7 @@ The core is **free forever**: all presets, exact-KB resizing, signature cleanup,
 
 **Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF Toolkit (compress to exact KB, merge, split/rotate), multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
 
-Payment is by UPI/card via Dodo Payments; the license key arrives by email and is activated inside the extension. 7-day refund. Prices include taxes.
+Pro checkout is live — payment is by UPI/card via Dodo Payments (merchant name on checkout: **FormReadyIndia**); the license key arrives by email and is activated inside the extension. 7-day refund. Prices include taxes.
 
 ## Support
 
