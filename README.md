@@ -71,7 +71,7 @@ The core is **free forever**: all presets, exact-KB resizing, signature cleanup,
 
 **Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF Toolkit (compress to exact KB, merge, split/rotate), multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
 
-Payment will be by UPI/card; the license key will arrive by email and is activated inside the extension. 7-day refund. **Note: Pro/Shop checkout is pending payment verification (Dodo Payments under review; Razorpay in review; Instamojo bridge pending), so Pro purchase may not be available yet — the free core works fully without it.**
+Payment is by UPI/card via Dodo Payments; the license key arrives by email and is activated inside the extension. 7-day refund. Prices include taxes.
 
 ## Support
 
