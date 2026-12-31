@@ -9,7 +9,7 @@
     "default_popup": "popup.html",
     "default_title": "FormReady India"
   },
-  "description": "Resize exam photo & signature to exact KB range (SSC, IBPS, UPSC, NEET), documents to PDF, local profile autofill. Pro: batch set, PDF size-fit, multi-profile.",
+  "description": "Exam photo & signature exact-KB, PDF toolkit, exam pack, scan fix, background change. 100% local, no uploads.",
   "homepage_url": "https://github.com/itspsr",
   "icons": {
     "128": "icons/icon128.png",
@@ -18,14 +18,14 @@
     "48": "icons/icon48.png"
   },
   "manifest_version": 3,
-  "name": "FormReady India \u2014 Exam Photo, Signature & Form Helper",
+  "name": "FormReady India — Exam Photo, Signature & Form Helper",
   "permissions": [
     "storage",
     "activeTab",
     "scripting"
   ],
   "short_name": "FormReady India",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "host_permissions": [
     "https://live.dodopayments.com/*"
   ]

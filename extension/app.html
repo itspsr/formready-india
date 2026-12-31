@@ -17,10 +17,11 @@
 
 <nav class="tabs" role="tablist">
   <button class="tab active" data-tab="resize" role="tab">Photo &amp; Signature</button>
-  <button class="tab" data-tab="docs" role="tab">Documents to PDF</button>
+  <button class="tab" data-tab="docs" role="tab">PDF Toolkit</button>
   <button class="tab" data-tab="profile" role="tab">My Profile (Autofill)</button>
   <button class="tab" data-tab="batch" role="tab">Batch Set <span class="pro-badge">PRO</span></button>
   <button class="tab" data-tab="tracker" role="tab">Form Tracker <span class="pro-badge">PRO</span></button>
+  <button class="tab" data-tab="protools" role="tab">Pro Tools <span class="pro-badge">PRO</span></button>
   <button class="tab" data-tab="pro" role="tab">&#9733; Go Pro</button>
 </nav>
 
@@ -87,25 +88,101 @@
     </div>
   </section>
 
-  <!-- ============ DOCUMENTS ============ -->
+  <!-- ============ PDF TOOLKIT ============ -->
   <section id="tab-docs" class="panel">
     <div class="card narrow">
       <h2>Images to PDF</h2>
-      <p class="note">Combine scanned documents (marksheet, ID, certificate photos) into one A4 PDF for upload. Each image becomes one page, in the order you add them.</p>
+      <p class="note">Combine scanned documents (marksheet, ID, certificate photos) into one PDF for upload. Each image becomes one page, in the order shown — use ↑ ↓ to reorder.</p>
       <div id="docDrop" class="drop" tabindex="0">
         <strong>Drop document images here</strong> or click to choose
         <span>You can select multiple files</span>
         <input id="docFiles" type="file" accept="image/*" multiple hidden>
       </div>
       <ul id="docList" class="doc-list"></ul>
+      <div class="row4">
+        <label class="field">Colour mode
+          <select id="docMode">
+            <option value="color">Colour</option>
+            <option value="gray">Grayscale (smaller)</option>
+            <option value="bw">Black &amp; white document (smallest)</option>
+          </select>
+        </label>
+        <label class="field">Page size
+          <select id="docPageSize"><option value="a4">A4</option><option value="letter">Letter</option></select>
+        </label>
+        <label class="field"><span>Fit PDF under <span class="pro-badge">PRO</span></span>
+          <select id="pdfTargetKB"><option value="0">No limit (free)</option><option value="100">100 KB</option><option value="200">200 KB</option><option value="300">300 KB</option><option value="500">500 KB</option><option value="1000">1 MB</option><option value="custom">Custom KB…</option></select>
+        </label>
+        <label class="field">Custom max KB<input id="pdfCustomKB" type="number" min="10" max="10000" placeholder="e.g. 250"></label>
+      </div>
       <label class="slider">Quality <input id="docQuality" type="range" min="40" max="95" value="80"><span id="docQualityVal">80%</span></label>
-      <label class="field">Fit PDF under <span class="pro-badge">PRO</span>
-        <select id="pdfTargetKB"><option value="0">No limit (free)</option><option value="100">100 KB</option><option value="200">200 KB</option><option value="300">300 KB</option><option value="500">500 KB</option><option value="1000">1 MB</option></select>
+      <label class="field"><span>Minimum KB (0 = none) <span class="pro-badge">PRO</span></span>
+        <input id="pdfMinKB" type="number" min="0" max="10000" value="0">
       </label>
       <button id="makePdf" class="primary big" disabled>Create PDF</button>
       <div id="pdfResult" class="result" hidden>
         <p id="pdfInfo"></p>
         <a id="pdfDownload" class="download" download="documents.pdf">Download PDF</a>
+      </div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>Compress a PDF to exact KB <span class="pro-badge">PRO</span></h2>
+      <p class="note">Portal says “PDF under 300 KB” and yours is 4 MB? Pick the PDF and the limit — it is shrunk on your device, nothing is uploaded. Pages are re-encoded as images, so text becomes a picture (not selectable/searchable). Best for scanned documents; keep your original.</p>
+      <label class="field">PDF file<input id="compressFile" type="file" accept="application/pdf,.pdf"></label>
+      <p id="compressInfo" class="note"></p>
+      <div class="row4">
+        <label class="field">Fit under
+          <select id="compressTargetKB"><option value="100">100 KB</option><option value="200">200 KB</option><option value="300" selected>300 KB</option><option value="500">500 KB</option><option value="1000">1 MB</option><option value="custom">Custom KB…</option></select>
+        </label>
+        <label class="field">Custom max KB<input id="compressCustomKB" type="number" min="10" max="10000" placeholder="e.g. 250"></label>
+        <label class="field">Colour mode
+          <select id="compressMode">
+            <option value="color">Colour</option>
+            <option value="gray">Grayscale (smaller)</option>
+            <option value="bw">Black &amp; white document (smallest)</option>
+          </select>
+        </label>
+      </div>
+      <button id="makeCompress" class="primary big" disabled>Compress PDF</button>
+      <div id="compressResult" class="result" hidden>
+        <p id="compressResultInfo"></p>
+        <a id="compressDownload" class="download" download="compressed.pdf">Download compressed PDF</a>
+      </div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>Merge PDFs &amp; images <span class="pro-badge">PRO</span></h2>
+      <p class="note">Add PDFs and/or images in any order — they become one PDF in the order shown (↑ ↓ to reorder). Existing PDF pages are copied as-is, so their text stays selectable.</p>
+      <label class="field">Add PDF / image files<input id="mergeFiles" type="file" accept="application/pdf,.pdf,image/*" multiple></label>
+      <ul id="mergeList" class="doc-list"></ul>
+      <button id="makeMerge" class="primary big" disabled>Merge into one PDF</button>
+      <div id="mergeResult" class="result" hidden>
+        <p id="mergeResultInfo"></p>
+        <a id="mergeDownload" class="download" download="merged.pdf">Download merged PDF</a>
+      </div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>Split / extract &amp; rotate pages <span class="pro-badge">PRO</span></h2>
+      <p class="note">Take only the pages you need (e.g. <code>1-3,5</code>), and/or rotate sideways scans upright. Leave the page box empty to keep all pages (rotate-only). Pages are copied as-is — text stays selectable.</p>
+      <label class="field">PDF file<input id="splitFile" type="file" accept="application/pdf,.pdf"></label>
+      <p id="splitInfo" class="note"></p>
+      <div class="row4">
+        <label class="field">Pages (empty = all)<input id="splitRange" placeholder="e.g. 1-3,5"></label>
+        <label class="field">Rotate
+          <select id="splitRotate">
+            <option value="0">No rotation</option>
+            <option value="90">90° clockwise</option>
+            <option value="180">180°</option>
+            <option value="270">90° anti-clockwise</option>
+          </select>
+        </label>
+      </div>
+      <button id="makeSplit" class="primary big" disabled>Extract / rotate pages</button>
+      <div id="splitResult" class="result" hidden>
+        <p id="splitResultInfo"></p>
+        <a id="splitDownload" class="download" download="pages.pdf">Download PDF</a>
       </div>
     </div>
   </section>
@@ -157,6 +234,141 @@
     </div>
   </section>
 
+  <!-- ============ PRO TOOLS v0.4 (PRO) ============ -->
+  <section id="tab-protools" class="panel">
+    <p class="note narrow" style="margin:0 auto 14px">★ Pro tools — sab kuch aapke device par hota hai, kuch upload nahi hota. Free plan par ye tools locked dikhenge; Pro ₹399 one-time (lifetime) me khul jaate hain. / Everything runs on your device; nothing is uploaded.</p>
+
+    <div class="card narrow">
+      <h2>1. Ek-Click Exam Pack <span class="pro-badge">PRO</span></h2>
+      <p class="note">Exam chuno, photo/signature (aur IBPS ke liye thumb + declaration) daalo — sab exact-KB size me ek ZIP + checklist ready. Jo file nahi doge, checklist me MISSING likha aayega.</p>
+      <label class="field">Exam
+        <select id="packExam">
+          <option value="ssc">SSC</option>
+          <option value="ibps" selected>IBPS / SBI</option>
+          <option value="upsc">UPSC</option>
+          <option value="neet">NEET / JEE (NTA)</option>
+          <option value="passport">Indian Passport</option>
+        </select>
+      </label>
+      <label class="field">Photo<input id="packPhoto" type="file" accept="image/*"></label>
+      <label class="field">Signature<input id="packSignature" type="file" accept="image/*"></label>
+      <label class="field">Left thumb impression (IBPS)<input id="packThumb" type="file" accept="image/*"></label>
+      <label class="field">Handwritten declaration (IBPS)<input id="packDeclaration" type="file" accept="image/*"></label>
+      <button id="makePack" class="primary big" type="button">Create exam pack ZIP</button>
+      <div id="packResult" class="result" hidden><p id="packInfo"></p><a id="packDownload" class="download" download="exam-pack.zip">Download exam pack</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>2. Document Scan Fix <span class="pro-badge">PRO</span></h2>
+      <p class="note">Marksheet/ID ki tedhi phone photo ko seedha karo, kinare kaato, shadow saaf karo — exact-KB JPG ya PDF. Note: ye rotate + crop + cleanup hai, kagaz ke kone kheenchne wala perspective warp nahi; bahut tedhi photo dobara seedhi lena behtar hai.</p>
+      <label class="field">Document photo<input id="scanFile" type="file" accept="image/*"></label>
+      <label class="slider">Seedha karo (rotate) <input id="scanRotate" type="range" min="-20" max="20" value="0"><span id="scanRotateVal">0°</span></label>
+      <label class="slider">Kinare kaato (crop) <input id="scanCrop" type="range" min="0" max="30" value="0"><span id="scanCropVal">0%</span></label>
+      <div class="row4">
+        <label class="field">Mode
+          <select id="scanMode"><option value="color">Colour</option><option value="gray">Grayscale</option><option value="bw">Black &amp; white scan</option></select>
+        </label>
+        <label class="field">Max KB
+          <select id="scanMaxKB"><option value="100">100 KB</option><option value="200" selected>200 KB</option><option value="300">300 KB</option><option value="500">500 KB</option><option value="1000">1 MB</option></select>
+        </label>
+        <label class="field">Output
+          <select id="scanOut"><option value="jpg">JPG</option><option value="pdf">PDF</option></select>
+        </label>
+      </div>
+      <button id="makeScan" class="primary big" type="button">Fix scan</button>
+      <div id="scanResult" class="result" hidden><p id="scanInfo"></p><a id="scanDownload" class="download" download="scan.jpg">Download</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>3. Background Colour Change <span class="pro-badge">PRO</span></h2>
+      <p class="note">Saade (plain) background ko white/blue/red karo. Sach ye hai: bheed-bhaad wala background poora saaf nahi hoga — deewar ke saamne li photo par sabse achha kaam karta hai.</p>
+      <label class="field">Photo<input id="bgFile" type="file" accept="image/*"></label>
+      <div class="row4">
+        <label class="field">Naya background
+          <select id="bgNewColor"><option value="#ffffff">White</option><option value="#2f6fd0">Blue</option><option value="#c62828">Red</option></select>
+        </label>
+        <label class="field">Output preset<select id="bgPreset"></select></label>
+      </div>
+      <label class="slider">Tolerance <input id="bgTolerance" type="range" min="10" max="90" value="42"><span id="bgToleranceVal">42</span></label>
+      <button id="makeBg" class="primary big" type="button">Change background</button>
+      <div id="bgResult" class="result" hidden><p id="bgInfo"></p><a id="bgDownload" class="download" download="photo-bg.jpg">Download</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>4. PDF Par Signature <span class="pro-badge">PRO</span></h2>
+      <p class="note">Declaration/form PDF par apni signature ki photo lagao — print-scan ka jhanjhat khatm. Signature safed kagaz par kaali syahi se ho to sabse saaf lagegi.</p>
+      <label class="field">PDF file<input id="signPdfFile" type="file" accept="application/pdf,.pdf"></label>
+      <label class="field">Signature image<input id="signImgFile" type="file" accept="image/*"></label>
+      <div class="row4">
+        <label class="field">Page number<input id="signPage" type="number" min="1" value="1"></label>
+        <label class="field">Jagah (position)
+          <select id="signPos"><option value="bottom-right">Neeche daayein (bottom-right)</option><option value="bottom-left">Neeche baayein (bottom-left)</option><option value="center-bottom">Neeche beech me (center)</option></select>
+        </label>
+        <label class="field">Size (% of page width)<input id="signSize" type="number" min="10" max="70" value="30"></label>
+      </div>
+      <button id="makeSign" class="primary big" type="button">Sign PDF</button>
+      <div id="signResult" class="result" hidden><p id="signInfo"></p><a id="signDownload" class="download" download="signed.pdf">Download signed PDF</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>5. PDF → JPG Exact-KB <span class="pro-badge">PRO</span></h2>
+      <p class="note">Admit card/certificate PDF ka ek page exact-KB JPG me badlo.</p>
+      <label class="field">PDF file<input id="pdfJpgFile" type="file" accept="application/pdf,.pdf"></label>
+      <div class="row4">
+        <label class="field">Page number<input id="pdfJpgPage" type="number" min="1" value="1"></label>
+        <label class="field">Min KB<input id="pdfJpgMin" type="number" min="0" value="20"></label>
+        <label class="field">Max KB<input id="pdfJpgMax" type="number" min="1" value="200"></label>
+      </div>
+      <button id="makePdfJpg" class="primary big" type="button">Convert page to JPG</button>
+      <div id="pdfJpgResult" class="result" hidden><p id="pdfJpgInfo"></p><a id="pdfJpgDownload" class="download" download="page.jpg">Download JPG</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>6. Blur Photo Sudhaar <span class="pro-badge">PRO</span></h2>
+      <p class="note">Halki dhundli photo ko sharpen + roshni/contrast theek karke exact-KB output. Sach: bahut zyada blur photo jadui tareeke se saaf nahi hogi — dobara lena hi sahi hai.</p>
+      <label class="field">Photo<input id="blurFile" type="file" accept="image/*"></label>
+      <label class="field">Output preset<select id="blurPreset"></select></label>
+      <label class="slider">Sharpen strength <input id="blurAmount" type="range" min="30" max="160" value="90"><span id="blurAmountVal">0.9</span></label>
+      <button id="makeBlur" class="primary big" type="button">Sudhaaro (fix photo)</button>
+      <div id="blurResult" class="result" hidden><p id="blurInfo"></p><a id="blurDownload" class="download" download="photo-fixed.jpg">Download</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>7. HEIC / WebP → JPG Exact-KB <span class="pro-badge">PRO</span></h2>
+      <p class="note">WebP photo ek click me JPG + exact-KB. HEIC (iPhone) ke baare me sach: Chrome HEIC ko khud nahi khol pata, isliye agar aapke browser me decode na ho to hum saaf bata denge aur aasan raasta sujhayenge — nakli success nahi dikhayenge.</p>
+      <label class="field">HEIC / WebP / koi bhi image<input id="convFile" type="file" accept="image/*,.heic,.heif,.webp"></label>
+      <label class="field">Output preset<select id="convPreset"></select></label>
+      <button id="makeConv" class="primary big" type="button">Convert to JPG</button>
+      <div id="convResult" class="result" hidden><p id="convInfo"></p><a id="convDownload" class="download" download="converted.jpg">Download JPG</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>8. Face Auto-Center Crop <span class="pro-badge">PRO</span></h2>
+      <p class="note">Chehra khud beech me laakar passport/exam ratio me crop. Face ki jaankari kahin save ya bheji nahi jaati. Agar browser me face detection na mile, to center-guide crop lagega aur hum bata denge.</p>
+      <label class="field">Photo<input id="faceFile" type="file" accept="image/*"></label>
+      <label class="field">Output preset<select id="facePreset"></select></label>
+      <button id="makeFace" class="primary big" type="button">Auto-center crop</button>
+      <div id="faceResult" class="result" hidden><p id="faceInfo"></p><a id="faceDownload" class="download" download="photo-centered.jpg">Download</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>9. Ek Photo, Saare Exam Set <span class="pro-badge">PRO</span></h2>
+      <p class="note">Ek achhi photo daalo — SSC, IBPS, UPSC, NEET aur Passport, sabke size me set ready, ek ZIP me. Signature doge to uske bhi saare size ban jayenge.</p>
+      <label class="field">Photo<input id="allPhoto" type="file" accept="image/*"></label>
+      <label class="field">Signature (optional)<input id="allSignature" type="file" accept="image/*"></label>
+      <button id="makeAll" class="primary big" type="button">Create all-exam set ZIP</button>
+      <div id="allResult" class="result" hidden><p id="allInfo"></p><a id="allDownload" class="download" download="all-exam-set.zip">Download set</a></div>
+    </div>
+
+    <div class="card narrow" style="margin-top:18px">
+      <h2>10. Purani Photo Warning <span class="pro-badge">PRO</span></h2>
+      <p class="note">Photo ki camera date (EXIF), size, roshni aur blur check karke batao ki reject ka khatra hai ya nahi. Photo kahin upload nahi hoti.</p>
+      <label class="field">Photo<input id="checkFile" type="file" accept="image/*"></label>
+      <button id="makeCheck" class="primary big" type="button">Photo check karo</button>
+      <div id="checkResult" class="result" hidden><p id="checkInfo"></p></div>
+    </div>
+  </section>
+
   <!-- ============ PRO ============ -->
   <section id="tab-pro" class="panel">
     <div class="card narrow">
@@ -166,7 +378,8 @@
         <div class="plan"><h3>Free</h3><p class="price">₹0</p>
           <ul><li>All exam presets, exact KB resize</li><li>Signature cleanup &amp; auto-trim</li><li>Documents to PDF</li><li>1 autofill profile</li></ul></div>
         <div class="plan featured"><h3>Pro</h3><p class="price">₹399 <span>one-time, lifetime</span></p>
-          <ul><li>Batch set + ZIP (photo/signature/thumb/declaration)</li><li>PDF fit under 100 KB–1 MB</li><li>Multiple profiles + backup export/import</li><li>Passport print sheet (8 on A4)</li><li>Plain background fix</li><li>Form tracker with last-date countdown</li><li>2 devices · 7-day refund</li></ul>
+          <ul><li>Batch set + ZIP (photo/signature/thumb/declaration)</li><li>PDF Toolkit: compress any PDF to exact KB (100 KB–1 MB or custom), merge PDFs &amp; images, split/extract &amp; rotate pages</li><li>Images-to-PDF exact-KB range (min + max)</li><li>Multiple profiles + backup export/import</li><li>Passport print sheet (8 on A4)</li><li>Plain background fix</li><li>Form tracker with last-date countdown</li>
+          <li><strong>New in v0.4:</strong> Ek-Click Exam Pack ZIP + checklist, Document Scan Fix, Background Colour Change, PDF par Signature, PDF → JPG exact-KB, Blur Photo Sudhaar, HEIC/WebP → JPG, Face Auto-Center Crop, Ek Photo Saare Exam Set, Purani Photo Warning</li><li>2 devices · 7-day refund</li></ul>
           <button id="buyPro" class="primary big">Get Pro — pay by UPI / card</button></div>
         <div class="plan"><h3>Shop</h3><p class="price">₹999 <span>/ year</span></p>
           <ul><li>Everything in Pro</li><li>For cyber cafés &amp; form-filling shops</li><li>Unlimited customer profiles</li><li>3 devices · 7-day refund</li></ul>
@@ -185,7 +398,7 @@
 </main>
 
 <footer>
-  <p>FormReady India v0.2.0 · Free &amp; private by design · Presets checked against exam notices, December 2026 · Not affiliated with SSC, IBPS, UPSC, NTA or any exam body.</p>
+  <p>FormReady India v0.4.0 · Free &amp; private by design · Presets checked against exam notices, December 2026 · Not affiliated with SSC, IBPS, UPSC, NTA or any exam body.</p>
   <p>FormReady is free and open source. <a href="https://github.com/sponsors/itspsr" target="_blank" rel="noopener">&#9829; Support on GitHub Sponsors</a> · <a href="https://ko-fi.com/bharatboxcloud" target="_blank" rel="noopener">Ko-fi</a> · <a href="https://buymeacoffee.com/Bharatboxcloud" target="_blank" rel="noopener">Buy Me a Coffee</a></p>
 </footer>
 

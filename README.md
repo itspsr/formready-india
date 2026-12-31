@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="FormReady India — exam photo and signature at the exact KB size" width="720"></p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.3.0-4f46e5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-4f46e5">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-16a34a">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-blue">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-orange">
@@ -36,11 +36,12 @@ A free Chrome extension for Indian exam and job application forms.
 - **Signature cleanup** — whiten the paper, darken the ink, auto-trim empty borders.
 - **Photo adjust** — zoom, reposition, brightness, contrast, fill/fit framing, live preview. Drag-drop or paste with Ctrl+V.
 - **PDF Toolkit** — images to PDF (A4/Letter, colour/grayscale/black-and-white document mode, page reorder) free; Pro adds compress any PDF to an exact KB target (100 KB–1 MB or custom), merge PDFs & images, split/extract & rotate pages, and exact-KB min+max range. Uses bundled pdf.js + pdf-lib, fully on-device. Compress re-encodes pages as images (text becomes a picture — best for scanned documents); merge/split copy pages without re-encoding.
+- **Pro Tools (new in v0.4.0, Pro)** — Ek-Click Exam Pack (photo/signature/thumb/declaration exact-KB ZIP + checklist), Document Scan Fix (rotate/crop/shadow cleanup to exact-KB JPG/PDF), Background Colour Change (white/blue/red on plain backgrounds), PDF par Signature, PDF → JPG exact-KB, Blur Photo Sudhaar (sharpen + light fix), HEIC/WebP → JPG exact-KB (WebP fully; Chrome cannot decode HEIC locally, and the extension says so honestly instead of faking success), Face Auto-Center Crop (FaceDetector where the browser offers it, center-guide fallback, no face data stored), Ek Photo Saare Exam Set (one photo sized for SSC/IBPS/UPSC/NEET/Passport in one ZIP), and Purani Photo Warning (EXIF age, size, darkness and blur checks). All on-device.
 - **Profile autofill** — save name, parents' names, address and education once (browser-local only); one click fills *empty* fields on any form. It never submits. Password, OTP, Aadhaar, PAN and card fields are always skipped — and are never stored.
 
 ## Privacy
 
-No network calls, no analytics, no account, no ads, no remote code. Permissions are only `storage` (your local profile) and `activeTab` + `scripting` (autofill, only on the tab you click on). No host permissions. See [PRIVACY.md](PRIVACY.md).
+No analytics, no account, no ads, no remote code. Permissions are only `storage` (your local profile), `activeTab` + `scripting` (autofill, only on the tab you click on), and one host permission for `live.dodopayments.com` used solely to activate/validate a Pro license key. Photos and documents are never uploaded. See [PRIVACY.md](PRIVACY.md).
 
 > Always confirm sizes in your official notification — exam rules change between cycles. Current SSC forms capture the photo live; only the signature is uploaded. FormReady India is an independent tool, not affiliated with SSC, IBPS, UPSC, NTA or any exam body.
 
@@ -69,7 +70,7 @@ Preset corrections are the most valuable contribution: open an issue with the ex
 
 The core is **free forever**: all presets, exact-KB resizing, signature cleanup, documents-to-PDF and one autofill profile.
 
-**Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF Toolkit (compress to exact KB, merge, split/rotate), multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, and a form tracker with last-date countdown. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
+**Pro — ₹399 one-time, lifetime** adds: batch set (photo + signature + thumb + declaration in one ZIP), PDF Toolkit (compress to exact KB, merge, split/rotate), multiple profiles with backup export/import, passport print sheet (8 copies on A4), plain background fix, a form tracker with last-date countdown, and the v0.4.0 Pro Tools: Ek-Click Exam Pack, Document Scan Fix, Background Colour Change, PDF par Signature, PDF → JPG exact-KB, Blur Photo Sudhaar, HEIC/WebP → JPG, Face Auto-Center Crop, Ek Photo Saare Exam Set, and Purani Photo Warning. **Shop — ₹999/year** is for cyber cafés and form-filling shops (unlimited customer profiles, 3 devices).
 
 Pro checkout is live — payment is by UPI/card via Dodo Payments (merchant name on checkout: **FormReadyIndia**); the license key arrives by email and is activated inside the extension. 7-day refund. Prices include taxes.
 

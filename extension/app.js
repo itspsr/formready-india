@@ -1,5 +1,7 @@
 'use strict';
-/* FormReady India v0.2.0 — everything runs locally in the browser.
+/* FormReady India v0.4.0 — everything runs locally in the browser.
+   PDF Toolkit uses bundled pdf.js (render/compress) and pdf-lib
+   (merge/split/rotate) from vendor/ — no remote code, no uploads.
    The only network call is license activation/validation with Dodo
    Payments, and only when the user activates a Pro key. No analytics. */
 
@@ -92,9 +94,82 @@ function padJpegBytes(bytes, targetBytes) {
   return out;
 }
 
-/* Minimal PDF writer: one JPEG per A4 page, fitted with margins. */
-function buildPdf(pages) {
-  // pages: [{ jpeg: Uint8Array, width, height }]
+const PAGE_SIZES = { // points (1/72 inch)
+  a4: { w: 595.28, h: 841.89 },
+  letter: { w: 612, h: 792 },
+};
+
+/* Parse a page-range string like "1-3,5,8-10" into sorted unique
+   0-based indices. Throws with a user-readable message on bad input. */
+function parsePageRange(str, totalPages) {
+  const s = String(str || '').trim();
+  if (!s) throw new Error('Type the pages you want, e.g. 1-3,5');
+  const out = new Set();
+  for (const part of s.split(',')) {
+    const p = part.trim();
+    const m = p.match(/^(\d+)\s*(?:-\s*(\d+))?$/);
+    if (!m) throw new Error(`"${p}" is not a page or range like 2 or 2-4.`);
+    let a = Number(m[1]); let b = m[2] ? Number(m[2]) : a;
+    if (a > b) [a, b] = [b, a];
+    if (a < 1 || b > totalPages) {
+      throw new Error(`Pages must be between 1 and ${totalPages} (this PDF has ${totalPages}).`);
+    }
+    for (let i = a; i <= b; i++) out.add(i - 1);
+  }
+  return [...out].sort((x, y) => x - y);
+}
+
+/* Quality/resolution ladder for fitting a PDF under a KB target.
+   Each step is strictly smaller than the previous; the caller renders
+   at step 0 and walks down until the file fits or steps run out. */
+function compressSteps() {
+  return [
+    { quality: 0.82, maxSide: 2000 }, { quality: 0.75, maxSide: 1700 },
+    { quality: 0.65, maxSide: 1450 }, { quality: 0.55, maxSide: 1250 },
+    { quality: 0.47, maxSide: 1080 }, { quality: 0.4, maxSide: 950 },
+    { quality: 0.34, maxSide: 820 }, { quality: 0.28, maxSide: 700 },
+    { quality: 0.22, maxSide: 580 }, { quality: 0.16, maxSide: 460 },
+  ];
+}
+
+/* Pad a PDF to a minimum byte size with comment lines after %%EOF.
+   Readers ignore trailing comments; some portals reject files that
+   are below a minimum KB. Disclosed in the UI when used. */
+function padPdfBytes(bytes, targetBytes) {
+  if (bytes.length >= targetBytes) return bytes;
+  const enc = new TextEncoder();
+  const line = '% FormReady India: padding to meet the portal minimum file size.\n';
+  let need = targetBytes - bytes.length - 1; // for the leading newline
+  let pad = '\n';
+  while (need > 0) {
+    const take = Math.min(need, line.length);
+    pad += line.slice(0, take);
+    need -= take;
+  }
+  const padBytes = enc.encode(pad);
+  const out = new Uint8Array(bytes.length + padBytes.length);
+  out.set(bytes); out.set(padBytes, bytes.length);
+  return out;
+}
+
+/* Convert RGBA pixel data in place: mode 'gray' or 'bw' (threshold). */
+function applyGrayMode(data, mode) {
+  if (mode !== 'gray' && mode !== 'bw') return data;
+  for (let i = 0; i < data.length; i += 4) {
+    const y = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+    const v = mode === 'bw' ? (y >= 180 ? 255 : 0) : y;
+    data[i] = v; data[i + 1] = v; data[i + 2] = v;
+  }
+  return data;
+}
+
+/* Minimal PDF writer: one JPEG per page, fitted with margins.
+   pages: [{ jpeg, width, height, pageW?, pageH? }] — per-page size in
+   points wins; otherwise opts.pageSize ('a4'|'letter') is used.
+   opts.margin in points (default 36; 0 = full-bleed, for compress). */
+function buildPdf(pages, opts = {}) {
+  const size = PAGE_SIZES[opts.pageSize] || PAGE_SIZES.a4;
+  const MARGIN = opts.margin != null ? opts.margin : 36;
   const enc = new TextEncoder();
   const chunks = [];
   const offsets = [];
@@ -110,7 +185,6 @@ function buildPdf(pages) {
     push('\nendobj\n');
   };
 
-  const PAGE_W = 595.28, PAGE_H = 841.89, MARGIN = 36;
   const n = pages.length;
   // Object layout: 1 catalog, 2 pages, then per page: page, content, image.
   push('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
@@ -119,6 +193,7 @@ function buildPdf(pages) {
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
   pages.forEach((p, i) => {
     const pageObj = 3 + i * 3, contentObj = pageObj + 1, imageObj = pageObj + 2;
+    const PAGE_W = p.pageW || size.w, PAGE_H = p.pageH || size.h;
     const availW = PAGE_W - MARGIN * 2, availH = PAGE_H - MARGIN * 2;
     const scale = Math.min(availW / p.width, availH / p.height);
     const w = p.width * scale, h = p.height * scale;
@@ -204,8 +279,346 @@ function formatKB(bytes) {
   return (bytes / 1024).toFixed(1) + ' KB';
 }
 
+
+/* ---------- v0.4.0 Pro tools: pure helpers (unit-tested in Node) ---------- */
+
+/* Exam packs: which preset files each exam needs in one ZIP. */
+const EXAM_PACKS = {
+  ssc: { label: 'SSC', items: [
+    { slot: 'photo', preset: 'ssc-photo', out: 'photo.jpg', required: false,
+      note: 'Current SSC forms capture the photo live; include only if your form asks for an upload.' },
+    { slot: 'signature', preset: 'ssc-signature', out: 'signature.jpg', required: true },
+  ] },
+  ibps: { label: 'IBPS / SBI', items: [
+    { slot: 'photo', preset: 'ibps-photo', out: 'photo.jpg', required: true },
+    { slot: 'signature', preset: 'ibps-signature', out: 'signature.jpg', required: true },
+    { slot: 'thumb', preset: 'ibps-thumb', out: 'thumb-impression.jpg', required: true },
+    { slot: 'declaration', preset: 'ibps-declaration', out: 'declaration.jpg', required: true },
+  ] },
+  upsc: { label: 'UPSC', items: [
+    { slot: 'photo', preset: 'upsc-photo', out: 'photo.jpg', required: true },
+    { slot: 'signature', preset: 'upsc-signature', out: 'signature.jpg', required: true },
+  ] },
+  neet: { label: 'NEET / JEE (NTA)', items: [
+    { slot: 'photo', preset: 'neet-photo', out: 'photo.jpg', required: true },
+    { slot: 'signature', preset: 'neet-signature', out: 'signature.jpg', required: true },
+  ] },
+  passport: { label: 'Indian Passport', items: [
+    { slot: 'photo', preset: 'passport', out: 'photo.jpg', required: true },
+  ] },
+};
+
+/* One photo (and optional signature) sized for every exam. */
+const ALL_EXAM_PHOTO_PRESETS = ['ssc-photo', 'ibps-photo', 'upsc-photo', 'neet-photo', 'passport'];
+const ALL_EXAM_SIGNATURE_PRESETS = ['ssc-signature', 'ibps-signature', 'upsc-signature', 'neet-signature'];
+
+function packFileName(presetId, kind) {
+  return `${presetId}-${kind}.jpg`;
+}
+
+/* Checklist text shipped inside exam-pack / all-exam ZIPs.
+   files: [{name, presetLabel, minKB, maxKB, bytes}]; missing: [labels]. */
+function packChecklist(title, files, missing) {
+  const lines = [
+    `FormReady India — ${title}`,
+    'Made on your device. Nothing was uploaded anywhere.',
+    '',
+    'Files in this pack:',
+  ];
+  for (const f of files) {
+    lines.push(`[x] ${f.name} — ${f.presetLabel} — ${formatKB(f.bytes)} (target ${f.minKB}–${f.maxKB} KB)`);
+  }
+  for (const m of missing || []) lines.push(`[ ] MISSING: ${m} — add it before you submit the form.`);
+  lines.push('', 'Before uploading, confirm the size in your official notification — exam rules change between cycles.');
+  return lines.join('\n') + '\n';
+}
+
+function hexToRgb(hex) {
+  const m = String(hex || '').match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return { r: 255, g: 255, b: 255 };
+  const n = parseInt(m[1], 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+/* Replace the background connected to the image edges with a solid
+   colour. Flood fill from every border pixel, spreading to neighbours
+   whose colour is within `tolerance` (per-channel max difference) of
+   the border seed colour they grew from. Works on plain walls; a busy
+   background will only partly change — the UI says so honestly.
+   data: RGBA Uint8ClampedArray, modified in place. Returns count changed. */
+function floodFillBackground(data, w, h, rgb, tolerance) {
+  const tol = tolerance == null ? 42 : tolerance;
+  const visited = new Uint8Array(w * h);
+  const stack = [];
+  const seed = (x, y) => {
+    const p = y * w + x;
+    if (visited[p]) return;
+    visited[p] = 1;
+    const i = p * 4;
+    stack.push(p, data[i], data[i + 1], data[i + 2]);
+  };
+  for (let x = 0; x < w; x++) { seed(x, 0); seed(x, h - 1); }
+  for (let y = 0; y < h; y++) { seed(0, y); seed(w - 1, y); }
+  let changed = 0;
+  while (stack.length) {
+    const sb = stack.pop(), sg = stack.pop(), sr = stack.pop(), p = stack.pop();
+    const i = p * 4;
+    data[i] = rgb.r; data[i + 1] = rgb.g; data[i + 2] = rgb.b; data[i + 3] = 255;
+    changed++;
+    const x = p % w, y = (p / w) | 0;
+    const neighbours = [];
+    if (x > 0) neighbours.push(p - 1);
+    if (x < w - 1) neighbours.push(p + 1);
+    if (y > 0) neighbours.push(p - w);
+    if (y < h - 1) neighbours.push(p + w);
+    for (const q of neighbours) {
+      if (visited[q]) continue;
+      const j = q * 4;
+      if (Math.abs(data[j] - sr) <= tol && Math.abs(data[j + 1] - sg) <= tol &&
+          Math.abs(data[j + 2] - sb) <= tol) {
+        visited[q] = 1;
+        stack.push(q, sr, sg, sb);
+      }
+    }
+  }
+  return changed;
+}
+
+/* Unsharp-style sharpening convolution. amount ~0.6–1.4.
+   Returns a new RGBA array; alpha forced opaque. */
+function sharpenPixels(data, w, h, amount) {
+  const a = amount == null ? 0.9 : amount;
+  const src = new Uint8ClampedArray(data);
+  const out = new Uint8ClampedArray(data);
+  const at = (x, y, c) => src[(((y < 0 ? 0 : y >= h ? h - 1 : y) * w) +
+    (x < 0 ? 0 : x >= w ? w - 1 : x)) * 4 + c];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const blur = (at(x - 1, y, c) + at(x + 1, y, c) + at(x, y - 1, c) + at(x, y + 1, c)) / 4;
+        out[i + c] = src[i + c] + a * (src[i + c] - blur);
+      }
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/* Contrast-stretch each channel between its 1st/99th percentile-ish
+   extremes (sampled min/max with a small clip), for scan cleanup.
+   In place. */
+function contrastStretch(data) {
+  const lo = [255, 255, 255], hi = [0, 0, 0];
+  for (let i = 0; i < data.length; i += 16) {
+    for (let c = 0; c < 3; c++) {
+      if (data[i + c] < lo[c]) lo[c] = data[i + c];
+      if (data[i + c] > hi[c]) hi[c] = data[i + c];
+    }
+  }
+  for (let c = 0; c < 3; c++) {
+    lo[c] = Math.min(lo[c] + 8, 120);
+    hi[c] = Math.max(hi[c] - 8, lo[c] + 40);
+  }
+  for (let i = 0; i < data.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      data[i + c] = ((data[i + c] - lo[c]) * 255) / (hi[c] - lo[c]);
+    }
+    data[i + 3] = 255;
+  }
+  return data;
+}
+
+/* Mean luminance + a blur score (variance of the Laplacian on a
+   grayscale pass; higher = sharper). Used for honest photo warnings. */
+function imageStats(data, w, h) {
+  const gray = new Float32Array(w * h);
+  let sum = 0;
+  for (let p = 0, i = 0; p < w * h; p++, i += 4) {
+    const y = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    gray[p] = y; sum += y;
+  }
+  const mean = w * h ? sum / (w * h) : 0;
+  let lapSum = 0, lapSq = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      const lap = 4 * gray[p] - gray[p - 1] - gray[p + 1] - gray[p - w] - gray[p + w];
+      lapSum += lap; lapSq += lap * lap; n++;
+    }
+  }
+  const lapMean = n ? lapSum / n : 0;
+  const blurScore = n ? lapSq / n - lapMean * lapMean : 0;
+  return { meanLum: mean, blurScore };
+}
+
+/* Parse the capture date from JPEG EXIF (DateTimeOriginal, then
+   CreateDate, then DateTime). Returns a Date or null. Local only —
+   reads bytes already on the device, sends nothing anywhere. */
+function parseExifDate(bytes) {
+  try {
+    if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    let off = 2;
+    while (off + 4 <= bytes.length) {
+      if (bytes[off] !== 0xff) return null;
+      const marker = bytes[off + 1];
+      const segLen = (bytes[off + 2] << 8) | bytes[off + 3];
+      if (segLen < 2) return null;
+      if (marker === 0xe1 && off + 10 <= bytes.length &&
+          bytes[off + 4] === 0x45 && bytes[off + 5] === 0x78 && // "Ex"
+          bytes[off + 6] === 0x69 && bytes[off + 7] === 0x66 && // "if"
+          bytes[off + 8] === 0 && bytes[off + 9] === 0) {
+        return parseTiffDate(bytes, off + 10);
+      }
+      if (marker === 0xda) return null; // start of scan
+      off += 2 + segLen;
+    }
+  } catch { /* malformed EXIF: no date */ }
+  return null;
+}
+function parseTiffDate(bytes, tiff) {
+  const u16 = (o, le) => le ? bytes[o] | (bytes[o + 1] << 8) : (bytes[o] << 8) | bytes[o + 1];
+  const u32 = (o, le) => le
+    ? (bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24)) >>> 0
+    : ((bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
+  const order = String.fromCharCode(bytes[tiff], bytes[tiff + 1]);
+  const le = order === 'II';
+  if (!le && order !== 'MM') return null;
+  if (u16(tiff + 2, le) !== 42) return null;
+  const readAscii = (entryOff) => {
+    const count = u32(entryOff + 4, le);
+    const valueOff = count <= 4 ? entryOff + 8 : tiff + u32(entryOff + 8, le);
+    let s = '';
+    for (let i = 0; i < count && valueOff + i < bytes.length; i++) {
+      const ch = bytes[valueOff + i];
+      if (!ch) break;
+      s += String.fromCharCode(ch);
+    }
+    return s.trim();
+  };
+  const scanIfd = (ifdOff, wanted) => {
+    const found = {};
+    if (ifdOff + 2 > bytes.length) return found;
+    const count = u16(ifdOff, le);
+    for (let i = 0; i < count; i++) {
+      const e = ifdOff + 2 + i * 12;
+      if (e + 12 > bytes.length) break;
+      const tag = u16(e, le);
+      if (wanted.includes(tag)) found[tag] = readAscii(e);
+      if (tag === 0x8769) found.__exifIfd = tiff + u32(e + 8, le);
+    }
+    return found;
+  };
+  const ifd0 = scanIfd(tiff + u32(tiff + 4, le), [0x0132]);
+  let dateStr = null;
+  if (ifd0.__exifIfd) {
+    const exif = scanIfd(ifd0.__exifIfd, [0x9003, 0x9004]);
+    dateStr = exif[0x9003] || exif[0x9004] || null;
+  }
+  dateStr = dateStr || ifd0[0x0132] || null;
+  if (!dateStr) return null;
+  const m = dateStr.match(/^(\d{4})[:\-](\d{2})[:\-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+    Number(m[4]), Number(m[5]), Number(m[6]));
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/* Plain-language photo warnings. now/exifDate are Dates (or null). */
+function photoWarnings(opts) {
+  const warnings = [];
+  const { width, height, exifDate, now, meanLum, blurScore } = opts || {};
+  if (exifDate && now) {
+    const ageDays = Math.floor((now - exifDate) / 86400000);
+    if (ageDays > 183) {
+      warnings.push(`Ye photo lagbhag ${Math.round(ageDays / 30)} mahine purani lagti hai (camera date ke hisaab se). Kai exam 3–6 mahine se purani photo reject kar dete hain — nayi photo lena surakshit rahega. / This photo looks about ${Math.round(ageDays / 30)} months old; many exams reject photos older than 3–6 months.`);
+    } else if (ageDays < 0) {
+      warnings.push('Photo ki camera date aaj se aage ki hai — date galat set ho sakti hai. / The camera date is in the future; it may be set incorrectly.');
+    }
+  } else if (!exifDate) {
+    warnings.push('Photo me camera date (EXIF) nahi mili, isliye umar check nahi ho payi. Screenshot ya edit ki hui photo me date aksar hat jaati hai. / No camera date found in this file, so its age could not be checked.');
+  }
+  if (width && height && (width < 300 || height < 300)) {
+    warnings.push(`Photo chhoti hai (${width} × ${height} px) — bade preset par dhundli pad sakti hai. / Small photo (${width} × ${height} px); it may look blurry at larger presets.`);
+  }
+  if (meanLum != null && meanLum < 70) {
+    warnings.push('Photo andheri lagti hai — roshni me dobara lena behtar hoga. / The photo looks dark; retake it in better light if you can.');
+  } else if (meanLum != null && meanLum > 215) {
+    warnings.push('Photo bahut zyada roshan (overexposed) lagti hai. / The photo looks overexposed.');
+  }
+  if (blurScore != null && blurScore < 60) {
+    warnings.push('Photo dhundli (blurry) lagti hai — Blur Photo Sudhaar try karo, ya sthir haath se dobara lo. / The photo looks blurry; try Blur Photo Sudhaar or retake it steadily.');
+  }
+  return warnings;
+}
+
+/* Where a signature image goes on a PDF page (pdf-lib coordinates:
+   origin bottom-left, points). sizePct = width as % of page width. */
+function signaturePlacement(pageW, pageH, imgW, imgH, position, sizePct) {
+  const width = Math.max(40, Math.min(pageW * 0.9, pageW * ((sizePct || 30) / 100)));
+  const height = width * (imgH / Math.max(1, imgW));
+  const margin = 36;
+  let x = pageW - margin - width;
+  if (position === 'bottom-left') x = margin;
+  else if (position === 'center-bottom') x = (pageW - width) / 2;
+  const y = margin;
+  return { x, y, width, height };
+}
+
+/* Sniff an image format from magic bytes (falls back to name/type). */
+function detectImageFormat(bytes, name, type) {
+  if (bytes && bytes.length >= 12) {
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpeg';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+    const riff = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+    const webp = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    if (riff === 'RIFF' && webp === 'WEBP') return 'webp';
+    const brand = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7],
+      bytes[8], bytes[9], bytes[10], bytes[11]);
+    if (brand.startsWith('ftyp') && /heic|heix|hevc|heim|heis|mif1|mif2|msf1/.test(brand.slice(4))) return 'heic';
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'gif';
+    if (bytes[0] === 0x42 && bytes[1] === 0x4d) return 'bmp';
+  }
+  const n = String(name || '').toLowerCase();
+  if (/\.hei[cf]$/.test(n)) return 'heic';
+  if (/\.webp$/.test(n)) return 'webp';
+  if (/\.png$/.test(n)) return 'png';
+  if (/\.jpe?g$/.test(n)) return 'jpeg';
+  if (type && type.includes('heic')) return 'heic';
+  if (type && type.includes('webp')) return 'webp';
+  return 'unknown';
+}
+
+/* Source crop rect for a target aspect ratio, centred on a face box
+   ({x,y,width,height} in source px) when given, else image centre.
+   Face is placed in the upper-middle, as passport rules expect. */
+function faceCropRect(imgW, imgH, face, targetRatio) {
+  const ratio = targetRatio || (413 / 531);
+  let w = imgW, h = imgW / ratio;
+  if (h > imgH) { h = imgH; w = imgH * ratio; }
+  if (face && face.width > 0) {
+    // Aim: face width ≈ 55% of crop width, face centre at 42% height.
+    const wantW = Math.min(imgW, Math.max(w * 0.45, face.width / 0.55));
+    w = wantW; h = w / ratio;
+    if (h > imgH) { h = imgH; w = h * ratio; }
+    const cx = face.x + face.width / 2;
+    const cy = face.y + face.height / 2;
+    let x = cx - w / 2;
+    let y = cy - h * 0.42;
+    x = Math.max(0, Math.min(imgW - w, x));
+    y = Math.max(0, Math.min(imgH - h, y));
+    return { x, y, w, h, usedFace: true };
+  }
+  return { x: (imgW - w) / 2, y: Math.max(0, (imgH - h) * 0.25), w, h, usedFace: false };
+}
+
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PRESETS, PROFILE_FIELDS, padJpegBytes, buildPdf, buildZip, crc32, formatKB, DODO };
+  module.exports = { PRESETS, PROFILE_FIELDS, padJpegBytes, buildPdf, buildZip, crc32, formatKB, DODO,
+    PAGE_SIZES, parsePageRange, compressSteps, padPdfBytes, applyGrayMode,
+    EXAM_PACKS, ALL_EXAM_PHOTO_PRESETS, ALL_EXAM_SIGNATURE_PRESETS, packFileName, packChecklist,
+    hexToRgb, floodFillBackground, sharpenPixels, contrastStretch, imageStats,
+    parseExifDate, photoWarnings, signaturePlacement, detectImageFormat, faceCropRect };
 }
 
 /* ---------- browser UI ---------- */
@@ -475,7 +888,7 @@ if (typeof document !== 'undefined') {
     }
   });
 
-  /* ----- Documents tab ----- */
+  /* ----- PDF Toolkit tab ----- */
   let docImages = []; // {name, img}
   const docDrop = $('docDrop');
   docDrop.addEventListener('click', () => $('docFiles').click());
@@ -504,61 +917,315 @@ if (typeof document !== 'undefined') {
     ul.innerHTML = '';
     docImages.forEach((d, i) => {
       const li = document.createElement('li');
-      li.innerHTML = `<span>${i + 1}. ${d.name} <span class="note">(${d.img.naturalWidth} × ${d.img.naturalHeight})</span></span>`;
-      const btn = document.createElement('button');
-      btn.textContent = 'Remove';
-      btn.addEventListener('click', () => { docImages.splice(i, 1); renderDocList(); });
-      li.appendChild(btn);
+      const label = document.createElement('span');
+      label.innerHTML = `${i + 1}. ${d.name} <span class="note">(${d.img.naturalWidth} × ${d.img.naturalHeight})</span>`;
+      li.appendChild(label);
+      const btns = document.createElement('span');
+      const mk = (text, fn, disabled) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text; b.disabled = !!disabled;
+        b.addEventListener('click', fn); btns.appendChild(b);
+      };
+      mk('↑', () => { [docImages[i - 1], docImages[i]] = [docImages[i], docImages[i - 1]]; renderDocList(); }, i === 0);
+      mk('↓', () => { [docImages[i + 1], docImages[i]] = [docImages[i], docImages[i + 1]]; renderDocList(); }, i === docImages.length - 1);
+      mk('Remove', () => { docImages.splice(i, 1); renderDocList(); });
+      li.appendChild(btns);
       ul.appendChild(li);
     });
     $('makePdf').disabled = docImages.length === 0;
   }
 
+  /* Draw a source (image/canvas) into a fresh canvas, optionally
+     converting to grayscale / black-and-white document mode. */
+  function drawToCanvas(source, w, h, mode) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(source, 0, 0, w, h);
+    if (mode === 'gray' || mode === 'bw') {
+      const id = ctx.getImageData(0, 0, w, h);
+      applyGrayMode(id.data, mode);
+      ctx.putImageData(id, 0, 0);
+    }
+    return c;
+  }
+  async function canvasJpegPage(canvas, quality, pageW, pageH) {
+    const blob = await canvasToBlob(canvas, quality);
+    return { jpeg: new Uint8Array(await blob.arrayBuffer()),
+             width: canvas.width, height: canvas.height, pageW, pageH };
+  }
+  function showPdfResult(infoId, resultId, dlId, pdf, filename, infoHtml) {
+    const dl = $(dlId);
+    if (dl.href && dl.href.startsWith('blob:')) URL.revokeObjectURL(dl.href);
+    dl.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    dl.download = filename;
+    $(infoId).innerHTML = infoHtml;
+    $(resultId).hidden = false;
+  }
+  /* Selected target: preset select wins unless "custom" is chosen. */
+  function targetFrom(selectId, customId) {
+    const v = $(selectId).value;
+    if (v === 'custom') return Math.max(0, Number($(customId).value) || 0);
+    return Number(v) || 0;
+  }
+
   $('makePdf').addEventListener('click', async () => {
+    const targetKB = targetFrom('pdfTargetKB', 'pdfCustomKB');
+    const minKB = Math.max(0, Number($('pdfMinKB').value) || 0);
+    if ((targetKB > 0 || minKB > 0) && !isPro()) { requirePro('PDF exact-KB size-fit'); return; }
     $('makePdf').disabled = true;
     $('makePdf').textContent = 'Creating PDF…';
     try {
-      const targetKB = Number($('pdfTargetKB').value) || 0;
-      if (targetKB > 0 && !isPro()) { requirePro('PDF size-fit'); return; }
+      const mode = $('docMode').value;
+      const pageSize = $('docPageSize').value;
       const buildPages = async (quality, maxSide) => {
         const pages = [];
         for (const d of docImages) {
           const scale = Math.min(1, maxSide / Math.max(d.img.naturalWidth, d.img.naturalHeight));
           const w = Math.max(50, Math.round(d.img.naturalWidth * scale));
           const h = Math.max(50, Math.round(d.img.naturalHeight * scale));
-          const c = document.createElement('canvas'); c.width = w; c.height = h;
-          const ctx = c.getContext('2d');
-          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(d.img, 0, 0, w, h);
-          const blob = await canvasToBlob(c, quality);
-          pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: w, height: h });
+          pages.push(await canvasJpegPage(drawToCanvas(d.img, w, h, mode), quality));
         }
         return pages;
       };
       let pages = await buildPages(Number($('docQuality').value) / 100, 1800);
-      let pdf = buildPdf(pages);
+      let pdf = buildPdf(pages, { pageSize });
       if (targetKB > 0) {
-        // Step quality, then resolution, until the whole PDF fits.
-        const steps = [[0.75, 1600], [0.6, 1400], [0.5, 1200], [0.42, 1000],
-                       [0.35, 850], [0.3, 700], [0.25, 560], [0.2, 450]];
-        for (const [q, side] of steps) {
+        for (const step of compressSteps()) {
           if (pdf.length <= targetKB * 1024) break;
-          pages = await buildPages(q, side);
-          pdf = buildPdf(pages);
+          pages = await buildPages(step.quality, step.maxSide);
+          pdf = buildPdf(pages, { pageSize });
         }
       }
-      const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-      const dl = $('pdfDownload');
-      dl.href = url;
-      $('pdfInfo').innerHTML =
-        `<strong>${formatKB(pdf.length)}</strong> · ${pages.length} page${pages.length === 1 ? '' : 's'} · A4 PDF` +
+      let padded = false;
+      if (minKB > 0 && pdf.length < minKB * 1024) {
+        pdf = padPdfBytes(pdf, minKB * 1024); padded = true;
+      }
+      showPdfResult('pdfInfo', 'pdfResult', 'pdfDownload', pdf, 'documents.pdf',
+        `<strong>${formatKB(pdf.length)}</strong> · ${pages.length} page${pages.length === 1 ? '' : 's'} · ${pageSize === 'letter' ? 'Letter' : 'A4'} PDF` +
         (targetKB > 0 ? (pdf.length <= targetKB * 1024
           ? ` · <strong>under your ${targetKB} KB limit ✓</strong>`
-          : ` · still above ${targetKB} KB — try fewer pages`) : '');
-      $('pdfResult').hidden = false;
+          : ` · still above ${targetKB} KB — try B&amp;W mode or fewer pages`) : '') +
+        (padded ? `<br>Note: the PDF was below your ${minKB} KB minimum, so standard PDF padding was added. Pages are unchanged.` : ''));
     } finally {
       $('makePdf').disabled = docImages.length === 0;
       $('makePdf').textContent = 'Create PDF';
+    }
+  });
+
+  /* ----- PDF Toolkit: bundled libraries, loaded on first use ----- */
+  let pdfjsPromise = null;
+  function loadPdfJs() {
+    if (!pdfjsPromise) {
+      pdfjsPromise = import('./vendor/pdf.min.mjs').then((pdfjs) => {
+        pdfjs.GlobalWorkerOptions.workerSrc =
+          new URL('./vendor/pdf.worker.min.mjs', location.href).href;
+        return pdfjs;
+      });
+    }
+    return pdfjsPromise;
+  }
+  let pdfLibPromise = null;
+  function loadPdfLib() {
+    if (!pdfLibPromise) {
+      pdfLibPromise = new Promise((resolve, reject) => {
+        if (window.PDFLib) return resolve(window.PDFLib);
+        const s = document.createElement('script');
+        s.src = 'vendor/pdf-lib.min.js';
+        s.onload = () => resolve(window.PDFLib);
+        s.onerror = () => reject(new Error('Could not load the PDF library.'));
+        document.head.appendChild(s);
+      });
+    }
+    return pdfLibPromise;
+  }
+  const isPdfFile = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+  /* ----- Compress an existing PDF to a target KB (Pro) ----- */
+  let compressFile = null;
+  $('compressFile').addEventListener('change', (e) => {
+    compressFile = e.target.files[0] || null;
+    $('compressInfo').textContent = compressFile
+      ? `${compressFile.name} · ${formatKB(compressFile.size)}` : '';
+    $('makeCompress').disabled = !compressFile;
+  });
+  $('makeCompress').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Compress PDF to exact KB'); return; }
+    const targetKB = targetFrom('compressTargetKB', 'compressCustomKB');
+    if (!compressFile || targetKB <= 0) return;
+    const btn = $('makeCompress');
+    btn.disabled = true; btn.textContent = 'Compressing…';
+    try {
+      const pdfjs = await loadPdfJs();
+      const data = new Uint8Array(await compressFile.arrayBuffer());
+      const doc = await pdfjs.getDocument({ data }).promise;
+      const mode = $('compressMode').value;
+      // Render each page once at the largest size we might need, then
+      // re-encode smaller from those canvases while walking the ladder.
+      const rendered = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(2.5, 2000 / Math.max(base.width, base.height));
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        rendered.push({ canvas, pageW: base.width, pageH: base.height });
+        btn.textContent = `Compressing… page ${i}/${doc.numPages}`;
+      }
+      await doc.destroy();
+      let pdf = null; let pages = null;
+      for (const step of compressSteps()) {
+        pages = [];
+        for (const r of rendered) {
+          const s = Math.min(1, step.maxSide / Math.max(r.canvas.width, r.canvas.height));
+          const w = Math.max(50, Math.round(r.canvas.width * s));
+          const h = Math.max(50, Math.round(r.canvas.height * s));
+          pages.push(await canvasJpegPage(
+            drawToCanvas(r.canvas, w, h, mode), step.quality, r.pageW, r.pageH));
+        }
+        pdf = buildPdf(pages, { margin: 0 });
+        if (pdf.length <= targetKB * 1024) break;
+      }
+      const name = compressFile.name.replace(/\.pdf$/i, '') + `-${targetKB}kb.pdf`;
+      showPdfResult('compressResultInfo', 'compressResult', 'compressDownload', pdf, name,
+        `<strong>${formatKB(pdf.length)}</strong> (was ${formatKB(compressFile.size)}) · ${pages.length} page${pages.length === 1 ? '' : 's'}` +
+        (pdf.length <= targetKB * 1024
+          ? ` · <strong>under your ${targetKB} KB limit ✓</strong>`
+          : ` · still above ${targetKB} KB — try Black &amp; white mode or a higher limit`) +
+        '<br>Pages were re-encoded as images, so text is no longer selectable/searchable. Best for scanned documents.');
+    } catch (err) {
+      $('compressResultInfo').textContent =
+        'Could not read that PDF (password-protected or damaged files cannot be compressed). ' + err.message;
+      $('compressResult').hidden = false;
+    } finally {
+      btn.disabled = !compressFile; btn.textContent = 'Compress PDF';
+    }
+  });
+
+  /* ----- Merge PDFs and/or images into one PDF (Pro) ----- */
+  let mergeFiles = []; // File objects, in add order
+  $('mergeFiles').addEventListener('change', (e) => {
+    mergeFiles.push(...Array.from(e.target.files));
+    e.target.value = '';
+    renderMergeList();
+  });
+  function renderMergeList() {
+    const ul = $('mergeList');
+    ul.innerHTML = '';
+    mergeFiles.forEach((f, i) => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.innerHTML = `${i + 1}. ${f.name} <span class="note">(${isPdfFile(f) ? 'PDF' : 'image'} · ${formatKB(f.size)})</span>`;
+      li.appendChild(label);
+      const btns = document.createElement('span');
+      const mk = (text, fn, disabled) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text; b.disabled = !!disabled;
+        b.addEventListener('click', fn); btns.appendChild(b);
+      };
+      mk('↑', () => { [mergeFiles[i - 1], mergeFiles[i]] = [mergeFiles[i], mergeFiles[i - 1]]; renderMergeList(); }, i === 0);
+      mk('↓', () => { [mergeFiles[i + 1], mergeFiles[i]] = [mergeFiles[i], mergeFiles[i + 1]]; renderMergeList(); }, i === mergeFiles.length - 1);
+      mk('Remove', () => { mergeFiles.splice(i, 1); renderMergeList(); });
+      li.appendChild(btns);
+      ul.appendChild(li);
+    });
+    $('makeMerge').disabled = mergeFiles.length === 0;
+  }
+  $('makeMerge').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Merge PDFs'); return; }
+    if (!mergeFiles.length) return;
+    const btn = $('makeMerge');
+    btn.disabled = true; btn.textContent = 'Merging…';
+    try {
+      const { PDFDocument } = await loadPdfLib();
+      const out = await PDFDocument.create();
+      for (const f of mergeFiles) {
+        if (isPdfFile(f)) {
+          const src = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+          const copied = await out.copyPages(src, src.getPageIndices());
+          copied.forEach((p) => out.addPage(p));
+        } else {
+          const img = await new Promise((resolve, reject) => {
+            const im = new Image();
+            im.onload = () => resolve(im); im.onerror = reject;
+            im.src = URL.createObjectURL(f);
+          });
+          const scale = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+          const page = await canvasJpegPage(drawToCanvas(img, w, h, 'color'), 0.85);
+          const embedded = await out.embedJpg(page.jpeg);
+          const size = PAGE_SIZES.a4;
+          const fit = Math.min((size.w - 72) / w, (size.h - 72) / h);
+          const p = out.addPage([size.w, size.h]);
+          p.drawImage(embedded, { x: (size.w - w * fit) / 2, y: (size.h - h * fit) / 2,
+                                  width: w * fit, height: h * fit });
+        }
+      }
+      const pdf = await out.save();
+      showPdfResult('mergeResultInfo', 'mergeResult', 'mergeDownload', pdf, 'merged.pdf',
+        `<strong>${formatKB(pdf.length)}</strong> · ${out.getPageCount()} pages · merged from ${mergeFiles.length} file${mergeFiles.length === 1 ? '' : 's'} in the order shown. PDF pages are copied without re-encoding, so text stays selectable.`);
+    } catch (err) {
+      $('mergeResultInfo').textContent =
+        'Could not merge (a file may be password-protected or damaged). ' + err.message;
+      $('mergeResult').hidden = false;
+    } finally {
+      btn.disabled = mergeFiles.length === 0; btn.textContent = 'Merge into one PDF';
+    }
+  });
+
+  /* ----- Split / extract pages + rotate (Pro) ----- */
+  let splitFile = null; let splitPageCount = 0;
+  $('splitFile').addEventListener('change', async (e) => {
+    splitFile = e.target.files[0] || null;
+    splitPageCount = 0;
+    $('makeSplit').disabled = true;
+    if (!splitFile) { $('splitInfo').textContent = ''; return; }
+    $('splitInfo').textContent = `${splitFile.name} · ${formatKB(splitFile.size)} · reading…`;
+    try {
+      const { PDFDocument } = await loadPdfLib();
+      const src = await PDFDocument.load(await splitFile.arrayBuffer(), { ignoreEncryption: true });
+      splitPageCount = src.getPageCount();
+      $('splitInfo').textContent =
+        `${splitFile.name} · ${formatKB(splitFile.size)} · ${splitPageCount} page${splitPageCount === 1 ? '' : 's'}`;
+      $('makeSplit').disabled = false;
+    } catch (err) {
+      $('splitInfo').textContent = 'Could not read that PDF (password-protected or damaged).';
+    }
+  });
+  $('makeSplit').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Split / rotate PDF'); return; }
+    if (!splitFile || !splitPageCount) return;
+    const btn = $('makeSplit');
+    btn.disabled = true; btn.textContent = 'Working…';
+    try {
+      const rangeText = $('splitRange').value.trim();
+      const indices = rangeText ? parsePageRange(rangeText, splitPageCount)
+                                : Array.from({ length: splitPageCount }, (_, i) => i);
+      const rotate = Number($('splitRotate').value) || 0;
+      const { PDFDocument, degrees } = await loadPdfLib();
+      const src = await PDFDocument.load(await splitFile.arrayBuffer(), { ignoreEncryption: true });
+      const out = await PDFDocument.create();
+      const copied = await out.copyPages(src, indices);
+      copied.forEach((p) => {
+        if (rotate) p.setRotation(degrees((p.getRotation().angle + rotate) % 360));
+        out.addPage(p);
+      });
+      const pdf = await out.save();
+      const name = splitFile.name.replace(/\.pdf$/i, '') +
+        (rangeText ? '-pages.pdf' : '-rotated.pdf');
+      showPdfResult('splitResultInfo', 'splitResult', 'splitDownload', pdf, name,
+        `<strong>${formatKB(pdf.length)}</strong> · ${indices.length} page${indices.length === 1 ? '' : 's'}` +
+        (rotate ? ` · rotated ${rotate}°` : '') +
+        '. Pages are copied without re-encoding, so text stays selectable.');
+    } catch (err) {
+      $('splitResultInfo').textContent = err.message;
+      $('splitResult').hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Extract / rotate pages';
     }
   });
 
@@ -938,6 +1605,436 @@ if (typeof document !== 'undefined') {
     renderTracker();
   });
   renderTracker();
+
+
+
+  /* ----- v0.4.0 Pro Tools tab ----- */
+  function fillPresetSelect(id, onlyPhoto) {
+    const sel = $(id);
+    PRESETS.filter((p) => p.id !== 'custom' &&
+      (!onlyPhoto || /photo|passport/.test(p.id))).forEach((p) => {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.label;
+      sel.appendChild(o);
+    });
+    return sel;
+  }
+  fillPresetSelect('bgPreset', true);
+  fillPresetSelect('blurPreset', true);
+  fillPresetSelect('convPreset', false);
+  fillPresetSelect('facePreset', true);
+  $('convPreset').value = 'ibps-photo';
+
+  function loadImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) { reject(new Error('Pehle file chuno. / Choose a file first.')); return; }
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Ye file image ki tarah nahi khuli. / That file could not be read as an image.'));
+      image.src = URL.createObjectURL(file);
+    });
+  }
+  /* Encode an already-rendered canvas into [minKB, maxKB]. */
+  async function encodeCanvasInRange(canvas, minKB, maxKB) {
+    const minBytes = minKB * 1024, maxBytes = maxKB * 1024;
+    let lo = 0.05, hi = 0.98, best = null;
+    for (let i = 0; i < 9; i++) {
+      const q = (lo + hi) / 2;
+      const b = await canvasToBlob(canvas, q);
+      if (b.size <= maxBytes) { best = b; lo = q; } else hi = q;
+    }
+    if (!best) throw new Error('File max KB ke andar fit nahi hui — max KB badha kar try karo.');
+    let bytes = new Uint8Array(await best.arrayBuffer());
+    let padded = false;
+    if (bytes.length < minBytes) {
+      bytes = padJpegBytes(bytes, Math.min(maxBytes, minBytes + 512));
+      padded = true;
+    }
+    return { bytes, padded };
+  }
+  function showDownload(resultId, infoId, dlId, bytes, mime, filename, infoHtml) {
+    const dl = $(dlId);
+    if (dl.href && dl.href.startsWith('blob:')) URL.revokeObjectURL(dl.href);
+    dl.href = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    dl.download = filename;
+    dl.textContent = 'Download ' + filename;
+    dl.hidden = false;
+    $(infoId).innerHTML = infoHtml;
+    $(resultId).hidden = false;
+  }
+  function showError(resultId, infoId, dlId, message) {
+    if (dlId) $(dlId).hidden = true;
+    $(infoId).textContent = message;
+    $(resultId).hidden = false;
+  }
+  /* Render an image into preset dims (fill for photo, fit+cleanup for
+     signature-like), optionally post-processing pixels. */
+  async function presetJpeg(image, preset, postProcess) {
+    const isSig = /signature|declaration|thumb/.test(preset.id);
+    const canvas = renderTo(document.createElement('canvas'), preset.w, preset.h, {
+      img: image, fit: isSig ? 'fit' : 'fill', zoom: 1, offX: 0, offY: 0,
+      cleanup: isSig, bgFix: false, noFilter: true,
+      src: (isSig && computeTrim(image)) || { x: 0, y: 0, w: image.naturalWidth, h: image.naturalHeight },
+    });
+    if (postProcess) postProcess(canvas);
+    return encodeCanvasInRange(canvas, preset.minKB, preset.maxKB);
+  }
+  const presetById = (id) => PRESETS.find((p) => p.id === id);
+
+  /* 1. Ek-Click Exam Pack */
+  $('makePack').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Ek-Click Exam Pack'); return; }
+    const pack = EXAM_PACKS[$('packExam').value];
+    const inputs = { photo: $('packPhoto'), signature: $('packSignature'),
+      thumb: $('packThumb'), declaration: $('packDeclaration') };
+    const btn = $('makePack'); btn.disabled = true; btn.textContent = 'Pack ban raha hai…';
+    try {
+      const files = []; const meta = []; const missing = [];
+      for (const item of pack.items) {
+        const file = inputs[item.slot].files[0];
+        const preset = presetById(item.preset);
+        if (!file) {
+          if (item.required) missing.push(`${item.out} (${preset.label})`);
+          continue;
+        }
+        const image = await loadImageFile(file);
+        const r = await presetJpeg(image, preset);
+        files.push({ name: item.out, data: r.bytes });
+        meta.push({ name: item.out, presetLabel: preset.label,
+          minKB: preset.minKB, maxKB: preset.maxKB, bytes: r.bytes.length });
+      }
+      if (!files.length) throw new Error('Kam se kam ek file daalo (photo ya signature).');
+      const checklist = packChecklist(`${pack.label} Exam Pack`, meta, missing);
+      files.push({ name: 'checklist.txt', data: new TextEncoder().encode(checklist) });
+      const zip = buildZip(files);
+      showDownload('packResult', 'packInfo', 'packDownload', zip, 'application/zip',
+        `${$('packExam').value}-exam-pack.zip`,
+        `<strong>${meta.length} file(s) ready</strong> · ZIP ${formatKB(zip.length)}<br>` +
+        meta.map((m) => `${m.name} — ${formatKB(m.bytes)} (${m.minKB}–${m.maxKB} KB) ✓`).join('<br>') +
+        (missing.length ? `<br><strong>Baki hai:</strong> ${missing.join(', ')} — checklist.txt me bhi likha hai.` : '<br>Poora pack ready hai ✓'));
+    } catch (err) { showError('packResult', 'packInfo', 'packDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Create exam pack ZIP'; }
+  });
+
+  /* 2. Document Scan Fix */
+  $('scanRotate').addEventListener('input', () => { $('scanRotateVal').textContent = $('scanRotate').value + '°'; });
+  $('scanCrop').addEventListener('input', () => { $('scanCropVal').textContent = $('scanCrop').value + '%'; });
+  $('makeScan').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Document Scan Fix'); return; }
+    const btn = $('makeScan'); btn.disabled = true; btn.textContent = 'Fix ho raha hai…';
+    try {
+      const image = await loadImageFile($('scanFile').files[0]);
+      const maxSide = 1800;
+      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+      const w = Math.round(image.naturalWidth * scale), h = Math.round(image.naturalHeight * scale);
+      const rotated = document.createElement('canvas');
+      const rad = Number($('scanRotate').value) * Math.PI / 180;
+      rotated.width = Math.round(Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad)));
+      rotated.height = Math.round(Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad)));
+      const rctx = rotated.getContext('2d');
+      rctx.fillStyle = '#fff'; rctx.fillRect(0, 0, rotated.width, rotated.height);
+      rctx.translate(rotated.width / 2, rotated.height / 2);
+      rctx.rotate(rad);
+      rctx.drawImage(image, -w / 2, -h / 2, w, h);
+      const inset = Number($('scanCrop').value) / 100;
+      const cw = Math.round(rotated.width * (1 - inset)), ch = Math.round(rotated.height * (1 - inset));
+      const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(rotated, (rotated.width - cw) / 2, (rotated.height - ch) / 2, cw, ch, 0, 0, cw, ch);
+      const id = ctx.getImageData(0, 0, cw, ch);
+      contrastStretch(id.data);
+      applyGrayMode(id.data, $('scanMode').value);
+      ctx.putImageData(id, 0, 0);
+      const maxKB = Number($('scanMaxKB').value);
+      if ($('scanOut').value === 'pdf') {
+        let pdf = null;
+        for (const step of compressSteps()) {
+          const s = Math.min(1, step.maxSide / Math.max(cw, ch));
+          const small = drawToCanvas(canvas, Math.round(cw * s), Math.round(ch * s), 'color');
+          const page = await canvasJpegPage(small, step.quality);
+          pdf = buildPdf([page], { pageSize: 'a4' });
+          if (pdf.length <= maxKB * 1024) break;
+        }
+        showDownload('scanResult', 'scanInfo', 'scanDownload', pdf, 'application/pdf', 'scan-fixed.pdf',
+          `<strong>${formatKB(pdf.length)}</strong> · A4 PDF · ${cw} × ${ch} px scan` +
+          (pdf.length <= maxKB * 1024 ? ` · <strong>${maxKB} KB ke andar ✓</strong>` : ` · ${maxKB} KB se upar hai — B&W mode try karo`));
+      } else {
+        const r = await encodeCanvasInRange(canvas, 0, maxKB);
+        showDownload('scanResult', 'scanInfo', 'scanDownload', r.bytes, 'image/jpeg', 'scan-fixed.jpg',
+          `<strong>${formatKB(r.bytes.length)}</strong> · ${cw} × ${ch} px JPG · <strong>${maxKB} KB ke andar ✓</strong>`);
+      }
+    } catch (err) { showError('scanResult', 'scanInfo', 'scanDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Fix scan'; }
+  });
+
+  /* 3. Background Colour Change */
+  $('bgTolerance').addEventListener('input', () => { $('bgToleranceVal').textContent = $('bgTolerance').value; });
+  $('makeBg').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Background Colour Change'); return; }
+    const btn = $('makeBg'); btn.disabled = true; btn.textContent = 'Badal raha hai…';
+    try {
+      const image = await loadImageFile($('bgFile').files[0]);
+      const preset = presetById($('bgPreset').value);
+      const rgb = hexToRgb($('bgNewColor').value);
+      const tol = Number($('bgTolerance').value);
+      let changedPct = 0;
+      const r = await presetJpeg(image, preset, (canvas) => {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const changed = floodFillBackground(id.data, canvas.width, canvas.height, rgb, tol);
+        changedPct = Math.round((changed / (canvas.width * canvas.height)) * 100);
+        ctx.putImageData(id, 0, 0);
+      });
+      showDownload('bgResult', 'bgInfo', 'bgDownload', r.bytes, 'image/jpeg', 'photo-bg.jpg',
+        `<strong>${formatKB(r.bytes.length)}</strong> · ${preset.w} × ${preset.h} px · background ka ~${changedPct}% hissa badla.` +
+        (changedPct < 15 ? '<br>Background zyada nahi badla — photo saade deewar ke saamne ho, ya tolerance badha kar dekho.' : ''));
+    } catch (err) { showError('bgResult', 'bgInfo', 'bgDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Change background'; }
+  });
+
+  /* 4. PDF Par Signature */
+  $('makeSign').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('PDF Par Signature'); return; }
+    const btn = $('makeSign'); btn.disabled = true; btn.textContent = 'Sign ho raha hai…';
+    try {
+      const pdfFile = $('signPdfFile').files[0];
+      if (!pdfFile) throw new Error('Pehle PDF file chuno.');
+      const sigImage = await loadImageFile($('signImgFile').files[0]);
+      const { PDFDocument } = await loadPdfLib();
+      const doc = await PDFDocument.load(await pdfFile.arrayBuffer(), { ignoreEncryption: true });
+      const pageNo = Math.max(1, Number($('signPage').value) || 1);
+      if (pageNo > doc.getPageCount()) {
+        throw new Error(`Is PDF me ${doc.getPageCount()} page hain — page ${pageNo} nahi hai.`);
+      }
+      const trim = computeTrim(sigImage);
+      const src = trim || { x: 0, y: 0, w: sigImage.naturalWidth, h: sigImage.naturalHeight };
+      const sigCanvas = document.createElement('canvas');
+      sigCanvas.width = Math.round(src.w); sigCanvas.height = Math.round(src.h);
+      const sctx = sigCanvas.getContext('2d', { willReadFrequently: true });
+      sctx.fillStyle = '#fff'; sctx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+      sctx.drawImage(sigImage, src.x, src.y, src.w, src.h, 0, 0, sigCanvas.width, sigCanvas.height);
+      const sid = sctx.getImageData(0, 0, sigCanvas.width, sigCanvas.height);
+      const d = sid.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum >= 205) { d[i] = d[i + 1] = d[i + 2] = 255; }
+        else { const v = Math.max(0, Math.round((lum / 205) * 160)); d[i] = d[i + 1] = d[i + 2] = v; }
+        d[i + 3] = 255;
+      }
+      sctx.putImageData(sid, 0, 0);
+      const sigBlob = await canvasToBlob(sigCanvas, 0.92);
+      const embedded = await doc.embedJpg(new Uint8Array(await sigBlob.arrayBuffer()));
+      const page = doc.getPage(pageNo - 1);
+      const { width: pageW, height: pageH } = page.getSize();
+      const place = signaturePlacement(pageW, pageH, sigCanvas.width, sigCanvas.height,
+        $('signPos').value, Number($('signSize').value) || 30);
+      page.drawImage(embedded, place);
+      const pdf = await doc.save();
+      showDownload('signResult', 'signInfo', 'signDownload', pdf, 'application/pdf',
+        pdfFile.name.replace(/\.pdf$/i, '') + '-signed.pdf',
+        `<strong>${formatKB(pdf.length)}</strong> · signature page ${pageNo} par lag gayi ✓ Download karke ek baar khol kar jagah check kar lena.`);
+    } catch (err) { showError('signResult', 'signInfo', 'signDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Sign PDF'; }
+  });
+
+  /* 5. PDF → JPG Exact-KB */
+  $('makePdfJpg').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('PDF to JPG Exact-KB'); return; }
+    const btn = $('makePdfJpg'); btn.disabled = true; btn.textContent = 'Badal raha hai…';
+    try {
+      const file = $('pdfJpgFile').files[0];
+      if (!file) throw new Error('Pehle PDF file chuno.');
+      const minKB = Math.max(0, Number($('pdfJpgMin').value) || 0);
+      const maxKB = Math.max(1, Number($('pdfJpgMax').value) || 200);
+      const pdfjs = await loadPdfJs();
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const pageNo = Math.max(1, Number($('pdfJpgPage').value) || 1);
+      if (pageNo > doc.numPages) {
+        await doc.destroy();
+        throw new Error(`Is PDF me ${doc.numPages} page hain — page ${pageNo} nahi hai.`);
+      }
+      const page = await doc.getPage(pageNo);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(2.5, 1600 / Math.max(base.width, base.height));
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      await doc.destroy();
+      const r = await encodeCanvasInRange(canvas, minKB, maxKB);
+      showDownload('pdfJpgResult', 'pdfJpgInfo', 'pdfJpgDownload', r.bytes, 'image/jpeg',
+        `page-${pageNo}.jpg`,
+        `<strong>${formatKB(r.bytes.length)}</strong> · ${canvas.width} × ${canvas.height} px · <strong>${minKB}–${maxKB} KB range me ✓</strong>` +
+        (r.padded ? '<br>Note: page min KB se chhota tha, standard JPEG padding jodi gayi. Pixels wahi hain.' : ''));
+    } catch (err) { showError('pdfJpgResult', 'pdfJpgInfo', 'pdfJpgDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Convert page to JPG'; }
+  });
+
+  /* 6. Blur Photo Sudhaar */
+  $('blurAmount').addEventListener('input', () => {
+    $('blurAmountVal').textContent = (Number($('blurAmount').value) / 100).toFixed(2).replace(/0$/, '');
+  });
+  $('makeBlur').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Blur Photo Sudhaar'); return; }
+    const btn = $('makeBlur'); btn.disabled = true; btn.textContent = 'Sudhaar raha hai…';
+    try {
+      const image = await loadImageFile($('blurFile').files[0]);
+      const preset = presetById($('blurPreset').value);
+      const amount = Number($('blurAmount').value) / 100;
+      const r = await presetJpeg(image, preset, (canvas) => {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        let id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        contrastStretch(id.data);
+        const sharp = sharpenPixels(id.data, canvas.width, canvas.height, amount);
+        id = new ImageData(sharp, canvas.width, canvas.height);
+        ctx.putImageData(id, 0, 0);
+      });
+      showDownload('blurResult', 'blurInfo', 'blurDownload', r.bytes, 'image/jpeg', 'photo-fixed.jpg',
+        `<strong>${formatKB(r.bytes.length)}</strong> · ${preset.w} × ${preset.h} px · sharpen + roshni theek karke exact-KB ready ✓`);
+    } catch (err) { showError('blurResult', 'blurInfo', 'blurDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Sudhaaro (fix photo)'; }
+  });
+
+  /* 7. HEIC / WebP → JPG Exact-KB */
+  $('makeConv').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('HEIC/WebP to JPG'); return; }
+    const btn = $('makeConv'); btn.disabled = true; btn.textContent = 'Badal raha hai…';
+    try {
+      const file = $('convFile').files[0];
+      if (!file) throw new Error('Pehle file chuno.');
+      const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+      const format = detectImageFormat(head, file.name, file.type);
+      let image = null;
+      try { image = await loadImageFile(file); } catch { image = null; }
+      if (!image && typeof createImageBitmap === 'function') {
+        try {
+          const bmp = await createImageBitmap(file);
+          const c = document.createElement('canvas');
+          c.width = bmp.width; c.height = bmp.height;
+          c.getContext('2d').drawImage(bmp, 0, 0);
+          image = await loadImageFile(new File(
+            [await new Promise((res) => c.toBlob(res, 'image/png'))], 'converted.png'));
+        } catch { image = null; }
+      }
+      if (!image) {
+        if (format === 'heic') {
+          throw new Error('Sach ye hai: Chrome is HEIC photo ko khud nahi khol pata, isliye yahan convert nahi hua. Aasan raasta: iPhone me photo kholo → Share → "Save as JPG" ya Files me JPG copy bhejo, ya phone camera setting me Format ko "Most Compatible" kar do taaki aage se JPG bane. / Chrome cannot decode HEIC locally, so nothing was converted — save/share the photo as JPG from your iPhone first.');
+        }
+        throw new Error('Ye file image ki tarah nahi khuli. / That file could not be read as an image.');
+      }
+      const preset = presetById($('convPreset').value);
+      const r = await presetJpeg(image, preset);
+      showDownload('convResult', 'convInfo', 'convDownload', r.bytes, 'image/jpeg', 'converted.jpg',
+        `<strong>${formatKB(r.bytes.length)}</strong> · ${format.toUpperCase()} se JPG · ${preset.w} × ${preset.h} px · <strong>${preset.minKB}–${preset.maxKB} KB range me ✓</strong>`);
+    } catch (err) { showError('convResult', 'convInfo', 'convDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Convert to JPG'; }
+  });
+
+  /* 8. Face Auto-Center Crop */
+  $('makeFace').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Face Auto-Center Crop'); return; }
+    const btn = $('makeFace'); btn.disabled = true; btn.textContent = 'Crop ho raha hai…';
+    try {
+      const image = await loadImageFile($('faceFile').files[0]);
+      const preset = presetById($('facePreset').value);
+      let face = null; let detectorNote = '';
+      if (typeof window !== 'undefined' && 'FaceDetector' in window) {
+        try {
+          const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+          const faces = await detector.detect(image);
+          if (faces && faces.length) face = faces[0].boundingBox;
+          else detectorNote = 'Chehra saaf nahi mila, isliye center-guide crop laga.';
+        } catch { detectorNote = 'Face detection is browser me nahi chala, isliye center-guide crop laga.'; }
+      } else {
+        detectorNote = 'Is browser me face detection uplabdh nahi hai, isliye center-guide crop laga — preview dekh kar Photo tab me zoom/move se theek kar sakte ho.';
+      }
+      const rect = faceCropRect(image.naturalWidth, image.naturalHeight, face, preset.w / preset.h);
+      const canvas = renderTo(document.createElement('canvas'), preset.w, preset.h, {
+        img: image, src: rect, fit: 'fill', zoom: 1, offX: 0, offY: 0,
+        cleanup: false, bgFix: false, noFilter: true,
+      });
+      const r = await encodeCanvasInRange(canvas, preset.minKB, preset.maxKB);
+      showDownload('faceResult', 'faceInfo', 'faceDownload', r.bytes, 'image/jpeg', 'photo-centered.jpg',
+        `<strong>${formatKB(r.bytes.length)}</strong> · ${preset.w} × ${preset.h} px · ` +
+        (rect.usedFace ? 'chehra beech me laakar crop hua ✓' : 'center-guide crop hua.') +
+        (detectorNote ? `<br>${detectorNote}` : ''));
+    } catch (err) { showError('faceResult', 'faceInfo', 'faceDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Auto-center crop'; }
+  });
+
+  /* 9. Ek Photo, Saare Exam Set */
+  $('makeAll').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Ek Photo, Saare Exam Set'); return; }
+    const btn = $('makeAll'); btn.disabled = true; btn.textContent = 'Set ban raha hai…';
+    try {
+      const photoFile = $('allPhoto').files[0];
+      if (!photoFile) throw new Error('Pehle photo daalo.');
+      const photo = await loadImageFile(photoFile);
+      const files = []; const meta = [];
+      for (const id of ALL_EXAM_PHOTO_PRESETS) {
+        const preset = presetById(id);
+        const r = await presetJpeg(photo, preset);
+        const name = packFileName(id, 'photo');
+        files.push({ name, data: r.bytes });
+        meta.push({ name, presetLabel: preset.label, minKB: preset.minKB,
+          maxKB: preset.maxKB, bytes: r.bytes.length });
+      }
+      const sigFile = $('allSignature').files[0];
+      if (sigFile) {
+        const sig = await loadImageFile(sigFile);
+        for (const id of ALL_EXAM_SIGNATURE_PRESETS) {
+          const preset = presetById(id);
+          const r = await presetJpeg(sig, preset);
+          const name = packFileName(id, 'signature');
+          files.push({ name, data: r.bytes });
+          meta.push({ name, presetLabel: preset.label, minKB: preset.minKB,
+            maxKB: preset.maxKB, bytes: r.bytes.length });
+        }
+      }
+      files.push({ name: 'checklist.txt',
+        data: new TextEncoder().encode(packChecklist('Saare Exam Set', meta, [])) });
+      const zip = buildZip(files);
+      showDownload('allResult', 'allInfo', 'allDownload', zip, 'application/zip', 'all-exam-set.zip',
+        `<strong>${meta.length} file(s) ready</strong> · ZIP ${formatKB(zip.length)}<br>` +
+        meta.map((m) => `${m.name} — ${formatKB(m.bytes)} (${m.minKB}–${m.maxKB} KB) ✓`).join('<br>'));
+    } catch (err) { showError('allResult', 'allInfo', 'allDownload', err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Create all-exam set ZIP'; }
+  });
+
+  /* 10. Purani Photo Warning */
+  $('makeCheck').addEventListener('click', async () => {
+    if (!isPro()) { requirePro('Purani Photo Warning'); return; }
+    const btn = $('makeCheck'); btn.disabled = true; btn.textContent = 'Check ho raha hai…';
+    try {
+      const file = $('checkFile').files[0];
+      if (!file) throw new Error('Pehle photo chuno.');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const exifDate = parseExifDate(bytes);
+      const image = await loadImageFile(file);
+      const maxSide = 400;
+      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+      const w = Math.max(2, Math.round(image.naturalWidth * scale));
+      const h = Math.max(2, Math.round(image.naturalHeight * scale));
+      const canvas = drawToCanvas(image, w, h, 'color');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const stats = imageStats(ctx.getImageData(0, 0, w, h).data, w, h);
+      const warnings = photoWarnings({
+        width: image.naturalWidth, height: image.naturalHeight,
+        exifDate, now: new Date(), meanLum: stats.meanLum, blurScore: stats.blurScore,
+      });
+      $('checkInfo').innerHTML =
+        `<strong>${file.name}</strong> · ${image.naturalWidth} × ${image.naturalHeight} px · ${formatKB(file.size)}` +
+        (exifDate ? `<br>Camera date: ${exifDate.toLocaleDateString('en-IN')}` : '') +
+        (warnings.length
+          ? '<br><br>' + warnings.map((x) => '⚠ ' + x).join('<br><br>')
+          : '<br><br>✓ Koi badi dikkat nahi mili — photo taazi, saaf aur sahi size ki lagti hai.');
+      $('checkResult').hidden = false;
+    } catch (err) { showError('checkResult', 'checkInfo', null, err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Photo check karo'; }
+  });
 
 
   applyPreset();
