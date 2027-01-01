@@ -1,5 +1,5 @@
 'use strict';
-/* FormReady India v0.4.0 — everything runs locally in the browser.
+/* FormReady India v0.4.1 — everything runs locally in the browser.
    PDF Toolkit uses bundled pdf.js (render/compress) and pdf-lib
    (merge/split/rotate) from vendor/ — no remote code, no uploads.
    The only network call is license activation/validation with Dodo

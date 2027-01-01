@@ -25,7 +25,7 @@
     "scripting"
   ],
   "short_name": "FormReady India",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "host_permissions": [
     "https://live.dodopayments.com/*"
   ]

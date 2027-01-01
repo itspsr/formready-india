@@ -24,3 +24,12 @@ button.support { color:#be123c; border-color:#fecdd3; background:#fff1f2; }
 button.support:hover { border-color:#e11d48; }
 
 button.pro { color:#92400e; border-color:#fcd34d; background:#fffbeb; font-weight:600; }
+
+/* ===== v0.4.1 UI refresh ===== */
+body{width:340px;background:radial-gradient(420px 220px at 100% -10%,#c7d2fe,transparent),linear-gradient(180deg,#eef0ff,#f6f7fc);color:#0b1023;padding:18px}
+header img{border-radius:12px;box-shadow:0 8px 20px rgba(79,70,229,.30)}
+h1{letter-spacing:-.01em}
+button{border-radius:12px;padding:12px 14px;transition:all .15s}
+button.primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);border-color:transparent;box-shadow:0 10px 24px rgba(79,70,229,.28)}
+button.primary:hover{transform:translateY(-1px)}
+.points li{margin:4px 0}

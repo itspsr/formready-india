@@ -1,0 +1,458 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Photo &amp; Signature Resize Online Free — Exact KB Size | FormReady India</title>
+<meta name="description" content="Resize SSC, IBPS, SBI, UPSC, NEET, JEE exam photo and signature to the exact KB range online, free, on your phone. No install, no upload — your photo never leaves your device.">
+<link rel="canonical" href="https://itspsr.github.io/formready-india/tool.html">
+<link rel="stylesheet" href="style.css">
+<style>
+.tool-wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.tool-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(11,16,35,.07);margin:-34px auto 10px;position:relative}
+.step{font-weight:900;font-size:15px;margin:18px 0 8px}.step:first-child{margin-top:0}
+.step b{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px;margin-right:8px}
+select,input[type=number]{width:100%;padding:13px;border:1.5px solid #c9d0e4;border-radius:12px;font-size:16px;background:#fff;color:var(--ink)}
+.note{color:var(--mut);font-size:14px;margin:8px 2px 0}
+.drop{border:2px dashed #b9c2e0;border-radius:16px;padding:28px 16px;text-align:center;cursor:pointer;background:#f8f9ff}
+.drop.over{border-color:var(--brand);background:#eef0ff}
+.drop .big{font-size:34px}.drop p{margin:6px 0 0;color:var(--mut);font-size:14px}
+#previewBox{display:none;text-align:center}
+#preview{max-width:100%;max-height:380px;border:1px solid var(--line);border-radius:12px;background:#fff;touch-action:none;cursor:grab}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;text-align:left}
+.controls label{font-size:13px;font-weight:700;color:#2b3350;display:block}
+input[type=range]{width:100%}
+.check{display:flex;gap:9px;align-items:center;font-weight:600;font-size:15px;margin-top:12px}
+.check input{width:20px;height:20px}
+.custom-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.custom-grid label{font-size:13px;font-weight:700;color:#2b3350}
+button.create{width:100%;border:0;cursor:pointer;font-size:17px;margin-top:20px}
+button.create:disabled{opacity:.45;cursor:not-allowed}
+#result{display:none;margin-top:18px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:16px;padding:18px;text-align:center}
+#result .kb{font-size:30px;font-weight:900;color:#065f46}
+#result p{margin:6px 0;color:#2b3350;font-size:14px}
+.result-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.hero.tool-hero{padding:48px 0 64px}
+.hero.tool-hero h1{font-size:clamp(30px,6vw,46px)}
+.guide-links{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.guide-links a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 15px;font-weight:700;font-size:14px}
+@media(max-width:520px){.controls{grid-template-columns:1fr}.tool-card{padding:18px 16px}}
+</style></head><body>
+<header class="nav"><div class="nav-in">
+<a class="logo" href="index.html"><span>FR</span> FormReady India</a>
+<nav class="links"><a href="tool.html">Free Web Tool</a><a href="index.html#features">Features</a><a href="index.html#pricing">Pricing</a><a href="about.html">About</a><a href="privacy.html">Privacy</a><a href="https://github.com/itspsr/formready-india">GitHub</a></nav>
+</div></header>
+
+<div class="hero tool-hero"><div class="wrap">
+<span class="eyebrow">Free · No install · Mobile par chalega</span>
+<h1>Exam photo &amp; signature,<br><em>exact KB size</em> me — abhi, phone se.</h1>
+<p class="sub">SSC, IBPS, SBI, UPSC, NEET, JEE, Passport — preset chuno, photo lagao, exact KB range wala JPG download karo. Kuch upload nahi hota, sab tumhare phone ke andar hota hai.</p>
+<div class="trust"><span>🔒 100% on-device</span><span>🚫 No uploads</span><span>👤 No account</span><span>📱 No install</span></div>
+</div></div>
+
+<div class="tool-wrap"><div class="tool-card">
+<p class="step"><b>1</b>Apna exam chuno</p>
+<select id="preset" aria-label="Exam preset"></select>
+<p class="note" id="presetNote"></p>
+<div class="custom-grid" id="customGrid" hidden>
+<label>Width (px)<input type="number" id="width" min="20" max="4000"></label>
+<label>Height (px)<input type="number" id="height" min="20" max="4000"></label>
+<label>Min KB<input type="number" id="minKB" min="0" max="5000"></label>
+<label>Max KB<input type="number" id="maxKB" min="1" max="5000"></label>
+</div>
+
+<p class="step"><b>2</b>Photo ya signature lagao</p>
+<div class="drop" id="drop" role="button" tabindex="0" aria-label="Choose photo or signature image">
+<div class="big">🖼️</div>
+<strong>Tap karke photo chuno</strong>
+<p>Gallery / camera se — ya computer par drag &amp; drop / paste karo.<br>Photo tumhare device se bahar nahi jati.</p>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+<p class="note" id="fileInfo"></p>
+
+<div id="previewBox">
+<p class="step"><b>3</b>Preview dekho — drag karke position set karo</p>
+<canvas id="preview"></canvas>
+<p class="note" id="previewInfo"></p>
+<div class="controls">
+<label>Zoom <span id="zoomVal">100%</span><input type="range" id="zoom" min="50" max="250" value="100"></label>
+<label>Fit
+<select id="fit"><option value="fill">Fill frame (photo)</option><option value="fit">Fit whole image (signature)</option></select></label>
+</div>
+<label class="check"><input type="checkbox" id="cleanup"> Signature cleanup — paper safed, ink dark</label>
+<label class="check"><input type="checkbox" id="trim"> Auto-trim — khaali kinare kaat do</label>
+</div>
+
+<button class="btn create" id="create" disabled>Exact KB file banao — free</button>
+
+<div id="result">
+<div class="kb" id="resultKB"></div>
+<p id="resultInfo"></p>
+<div class="result-btns">
+<a class="btn" id="download" href="#" download>⬇ Download JPG</a>
+<button class="btn ghost" id="share" hidden>Share karo</button>
+</div>
+<p>Kaam ho gaya? Ek aur exam ka set bhi bana lo — ya poora kaam ek click me karne ke liye Chrome extension lo.</p>
+</div>
+</div></div>
+
+<section><div class="wrap" style="max-width:820px">
+<h2>Ye kaise kaam karta hai?</h2>
+<p class="lead">Portal sirf zyada bada file reject nahi karta — <strong>bahut chhota bhi reject karta hai.</strong> SSC/IBPS signature 10–20 KB chahiye, lekin saaf signature naturally 3–4 KB ka banta hai. FormReady file ko poori range ke andar rakhta hai — minimum bhi, maximum bhi — aur download se pehle final KB dikhata hai.</p>
+<details><summary>Kya meri photo kahin upload hoti hai?</summary><p>Nahi. Saari processing tumhare browser ke andar hoti hai. Koi server, koi account, koi analytics nahi hai is page par. Isiliye signature jaisi cheez random website ko dene ki zaroorat nahi.</p></details>
+<details><summary>SSC me photo upload hota hai kya?</summary><p>Current SSC forms me photo live capture hota hai — sirf signature upload hota hai (JPG, 10–20 KB). Upar SSC Signature preset wahi banata hai.</p></details>
+<details><summary>Size galat ho gaya toh?</summary><p>Har exam ke rules cycle ke hisaab se badalte hain. Presets December 2026 ke notices se checked hain, lekin final authority tumhara official notification hai — wahan ka size Custom preset me daal kar bhi bana sakte ho.</p></details>
+<details><summary>Free hai toh paisa kahan se aata hai?</summary><p>Core tool free hai aur rahega. Jo log roz bahut form bharte hain — aspirants aur cyber café / form-filling shops — unke liye Pro (₹399 lifetime) aur Shop (₹999/year) hai: batch set, PDF toolkit, exam pack, multiple profiles.</p></details>
+<div class="cta-row" style="margin-top:26px">
+<a class="btn" href="https://chromewebstore.google.com/detail/pffdgjadobbmeaegmdgkjheahghhjibl">Add to Chrome — free</a>
+<a class="btn amber" href="index.html#pricing">★ Go Pro — ₹399 lifetime</a>
+</div>
+<div class="guide-links">
+<a href="ssc-signature-size.html">SSC signature size</a>
+<a href="ibps-photo-size.html">IBPS photo size</a>
+<a href="upsc-photo-signature-size.html">UPSC photo &amp; signature</a>
+<a href="neet-photo-size.html">NEET photo size</a>
+<a href="ssc-ibps-photo-signature-size.html">SSC + IBPS full guide</a>
+</div>
+</div></section>
+
+<footer><div class="wrap"><div class="foot">
+<div><h4>FormReady India</h4><p>Exam photo, signature aur documents — exact KB me, 100% on-device. Independent tool hai, SSC/IBPS/SBI/UPSC/NTA se affiliated nahi.</p></div>
+<div><h4>Tool</h4><ul><li><a href="tool.html">Free web tool</a></li><li><a href="https://chromewebstore.google.com/detail/pffdgjadobbmeaegmdgkjheahghhjibl">Chrome extension</a></li><li><a href="index.html#pricing">Pro &amp; Shop pricing</a></li></ul></div>
+<div><h4>Guides</h4><ul><li><a href="ssc-signature-size.html">SSC signature size</a></li><li><a href="ibps-photo-size.html">IBPS photo size</a></li><li><a href="upsc-photo-signature-size.html">UPSC sizes</a></li><li><a href="neet-photo-size.html">NEET sizes</a></li></ul></div>
+<div><h4>Company</h4><ul><li><a href="about.html">About</a></li><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="refund.html">Refund</a></li><li><a href="https://github.com/itspsr/formready-india">GitHub</a></li></ul></div>
+</div><p class="copy">FormReady India — made in India, for Indian exam aspirants.</p></div></footer>
+
+<script>
+'use strict';
+/* FormReady India web tool — same exact-KB engine as the Chrome
+   extension, running 100% locally in this page. No uploads, no
+   analytics, no network calls. Presets checked against exam
+   notices, December 2026 — confirm against your notification. */
+const PRESETS = [
+  { id:'ssc-signature', label:'SSC — Signature (10–20 KB)', w:709, h:236, minKB:10, maxKB:20,
+    note:'SSC signature: JPG 10–20 KB, about 6.0 × 2.0 cm, black/blue ink on white paper. Current SSC forms capture your photo live — only the signature is uploaded.' },
+  { id:'ssc-photo', label:'SSC — Photo, where upload is asked (20–50 KB)', w:413, h:531, minKB:20, maxKB:50,
+    note:'SSC photo where a file upload applies: JPG 20–50 KB, about 3.5 × 4.5 cm. Most current SSC forms take a live photo instead.' },
+  { id:'ibps-photo', label:'IBPS / SBI — Photo (20–50 KB)', w:200, h:230, minKB:20, maxKB:50,
+    note:'IBPS/SBI photo: 200 × 230 px preferred, JPG 20–50 KB, light (preferably white) background.' },
+  { id:'ibps-signature', label:'IBPS / SBI — Signature (10–20 KB)', w:140, h:60, minKB:10, maxKB:20,
+    note:'IBPS/SBI signature: 140 × 60 px preferred, JPG 10–20 KB, black ink on white paper, not in capital letters.' },
+  { id:'ibps-thumb', label:'IBPS / SBI — Left thumb impression (20–50 KB)', w:240, h:240, minKB:20, maxKB:50,
+    note:'IBPS/SBI left thumb impression: 240 × 240 px, JPG 20–50 KB.' },
+  { id:'ibps-declaration', label:'IBPS / SBI — Handwritten declaration (50–100 KB)', w:800, h:400, minKB:50, maxKB:100,
+    note:'IBPS/SBI handwritten declaration: 800 × 400 px preferred, JPG 50–100 KB. Write in English, in your own handwriting.' },
+  { id:'upsc-photo', label:'UPSC — Photo (20–200 KB)', w:600, h:750, minKB:20, maxKB:200,
+    note:'UPSC photo: colour JPG 20–200 KB on plain white background, face covering at least 75% of the picture, both ears visible. A live photo is also taken.' },
+  { id:'upsc-signature', label:'UPSC — Signature ×3 (20–100 KB)', w:450, h:450, minKB:20, maxKB:100,
+    note:'UPSC signature: sign three times, one below another, black ink on plain white paper. One JPG, 20–100 KB.' },
+  { id:'neet-photo', label:'NEET / JEE (NTA) — Photo (10–200 KB)', w:600, h:750, minKB:10, maxKB:200,
+    note:'NTA photo: JPG 10–200 KB, white background, face covering about 80% of the picture, ears visible.' },
+  { id:'neet-signature', label:'NEET / JEE (NTA) — Signature (10–100 KB)', w:600, h:200, minKB:10, maxKB:100,
+    note:'NTA signature: JPG 10–100 KB, black ink on white paper.' },
+  { id:'passport', label:'Indian Passport — Photo (630 × 810)', w:630, h:810, minKB:0, maxKB:300,
+    note:'Passport Seva photo: 3.5 × 4.5 cm, 630 × 810 px, JPEG. Check Passport Seva for the current file-size limit.' },
+  { id:'custom', label:'Custom size — apna size daalo…', w:413, h:531, minKB:20, maxKB:50,
+    note:'Apne notification se exact pixels aur KB range daalo.' },
+];
+
+/* Pad a JPEG to a minimum byte size with standard COM segments.
+   Portals reject files below a minimum KB, but a small signature
+   at maximum quality can naturally be 3–4 KB. Pixels unchanged;
+   the result note discloses when padding was used. */
+function padJpegBytes(bytes, targetBytes) {
+  if (bytes.length >= targetBytes) return bytes;
+  if (bytes.length < 2 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+  const chunks = [bytes.slice(0, 2)];
+  let remaining = targetBytes - bytes.length;
+  const filler = new TextEncoder().encode(
+    'FormReady India: padding to meet the portal minimum file size. ');
+  while (remaining > 0) {
+    const segTotal = Math.min(remaining, 65535);
+    if (segTotal < 4) {
+      const seg = new Uint8Array(segTotal + 4);
+      seg[0] = 0xff; seg[1] = 0xfe;
+      seg[2] = ((segTotal + 2) >> 8) & 0xff; seg[3] = (segTotal + 2) & 0xff;
+      for (let i = 4; i < seg.length; i++) seg[i] = filler[(i - 4) % filler.length];
+      chunks.push(seg);
+      break;
+    }
+    const seg = new Uint8Array(segTotal);
+    seg[0] = 0xff; seg[1] = 0xfe;
+    const len = segTotal - 2;
+    seg[2] = (len >> 8) & 0xff; seg[3] = len & 0xff;
+    for (let i = 4; i < seg.length; i++) seg[i] = filler[(i - 4) % filler.length];
+    chunks.push(seg);
+    remaining -= segTotal;
+  }
+  chunks.push(bytes.slice(2));
+  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out;
+}
+
+function formatKB(bytes) {
+  return bytes >= 1024 * 1024
+    ? (bytes / (1024 * 1024)).toFixed(2) + ' MB'
+    : (bytes / 1024).toFixed(1) + ' KB';
+}
+
+const $ = (id) => document.getElementById(id);
+const presetSel = $('preset');
+PRESETS.forEach((p) => {
+  const o = document.createElement('option');
+  o.value = p.id; o.textContent = p.label;
+  presetSel.appendChild(o);
+});
+const wanted = new URLSearchParams(location.search).get('preset');
+if (wanted && PRESETS.some((p) => p.id === wanted)) presetSel.value = wanted;
+
+let img = null, imgW = 0, imgH = 0, imgName = 'image', trimRect = null;
+let offX = 0, offY = 0; // drag offsets, fraction of output size
+
+function currentPreset() {
+  return PRESETS.find((p) => p.id === presetSel.value) || PRESETS[0];
+}
+function targetSize() {
+  const p = currentPreset();
+  if (p.id !== 'custom') return { w: p.w, h: p.h, minKB: p.minKB, maxKB: p.maxKB };
+  return {
+    w: Math.min(4000, Math.max(20, Number($('width').value) || p.w)),
+    h: Math.min(4000, Math.max(20, Number($('height').value) || p.h)),
+    minKB: Math.max(0, Number($('minKB').value) || 0),
+    maxKB: Math.max(1, Number($('maxKB').value) || p.maxKB),
+  };
+}
+function applyPreset() {
+  const p = currentPreset();
+  $('presetNote').textContent = p.note;
+  $('customGrid').hidden = p.id !== 'custom';
+  if (p.id === 'custom') {
+    $('width').value = p.w; $('height').value = p.h;
+    $('minKB').value = p.minKB; $('maxKB').value = p.maxKB;
+  }
+  const isSignature = /signature|declaration|thumb/.test(p.id);
+  $('cleanup').checked = isSignature;
+  $('trim').checked = /signature/.test(p.id);
+  $('fit').value = isSignature ? 'fit' : 'fill';
+  offX = 0; offY = 0; $('zoom').value = 100;
+  $('result').style.display = 'none';
+  renderPreview();
+}
+presetSel.addEventListener('change', applyPreset);
+
+function computeTrim() {
+  const maxSide = 700;
+  const scale = Math.min(1, maxSide / Math.max(imgW, imgH));
+  const w = Math.max(1, Math.round(imgW * scale));
+  const h = Math.max(1, Math.round(imgH * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      if (lum < 200) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  const pad = Math.round(Math.max(w, h) * 0.03);
+  minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+  maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+  return { x: minX / scale, y: minY / scale,
+           w: (maxX - minX + 1) / scale, h: (maxY - minY + 1) / scale };
+}
+
+function renderTo(canvas, tw, th) {
+  canvas.width = tw; canvas.height = th;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, tw, th);
+  if (!img) return canvas;
+  const src = ($('trim').checked && trimRect)
+    ? trimRect : { x: 0, y: 0, w: imgW, h: imgH };
+  const zoom = Number($('zoom').value) / 100;
+  const base = $('fit').value === 'fit'
+    ? Math.min(tw / src.w, th / src.h)
+    : Math.max(tw / src.w, th / src.h);
+  const scale = base * zoom;
+  const dw = src.w * scale, dh = src.h * scale;
+  const dx = (tw - dw) / 2 + offX * tw;
+  const dy = (th - dh) / 2 + offY * th;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, src.x, src.y, src.w, src.h, dx, dy, dw, dh);
+  if ($('cleanup').checked) {
+    const t = 200;
+    const imageData = ctx.getImageData(0, 0, tw, th);
+    const d = imageData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const v = lum >= t ? 255 : Math.max(0, Math.round((lum / t) * 160));
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    ctx.putImageData(imageData, 0, 0);
+  }
+  return canvas;
+}
+
+function renderPreview() {
+  const { w, h, minKB, maxKB } = targetSize();
+  $('zoomVal').textContent = $('zoom').value + '%';
+  if (!img) { $('create').disabled = true; return; }
+  $('previewBox').style.display = 'block';
+  renderTo($('preview'), w, h);
+  $('previewInfo').textContent =
+    'Output: ' + w + ' × ' + h + ' px JPG, target ' + minKB + '–' + maxKB + ' KB.';
+  $('create').disabled = false;
+}
+['zoom', 'fit', 'cleanup', 'trim', 'width', 'height', 'minKB', 'maxKB']
+  .forEach((id) => $(id).addEventListener('input', renderPreview));
+
+/* Drag on the preview to position the photo (touch + mouse). */
+let dragging = null;
+const preview = $('preview');
+preview.addEventListener('pointerdown', (e) => {
+  dragging = { x: e.clientX, y: e.clientY, offX, offY };
+  preview.setPointerCapture(e.pointerId);
+});
+preview.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const r = preview.getBoundingClientRect();
+  offX = dragging.offX + (e.clientX - dragging.x) / r.width;
+  offY = dragging.offY + (e.clientY - dragging.y) / r.height;
+  renderPreview();
+});
+['pointerup', 'pointercancel'].forEach((ev) =>
+  preview.addEventListener(ev, () => { dragging = null; }));
+
+async function loadImage(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  imgName = file.name.replace(/\.[^.]+$/, '') || 'image';
+  try {
+    /* imageOrientation: phone photos carry EXIF rotation — respect it. */
+    img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    imgW = img.width; imgH = img.height;
+  } catch (e) {
+    const url = URL.createObjectURL(file);
+    img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = url;
+    });
+    imgW = img.naturalWidth; imgH = img.naturalHeight;
+  }
+  trimRect = computeTrim();
+  offX = 0; offY = 0; $('zoom').value = 100;
+  $('fileInfo').textContent =
+    file.name + ' — ' + imgW + ' × ' + imgH + ' px, ' + formatKB(file.size) + '.';
+  $('result').style.display = 'none';
+  renderPreview();
+  $('previewBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+const drop = $('drop');
+drop.addEventListener('click', () => $('file').click());
+drop.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') $('file').click();
+});
+$('file').addEventListener('change', (e) => loadImage(e.target.files[0]));
+['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => {
+  e.preventDefault(); drop.classList.add('over');
+}));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => {
+  e.preventDefault(); drop.classList.remove('over');
+}));
+drop.addEventListener('drop', (e) => loadImage(e.dataTransfer.files[0]));
+document.addEventListener('paste', (e) => {
+  const item = Array.from((e.clipboardData || {}).items || [])
+    .find((i) => i.type.startsWith('image/'));
+  if (item) loadImage(item.getAsFile());
+});
+
+function canvasToBlob(canvas, quality) {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+}
+
+/* Encode into [minKB, maxKB]: binary-search JPEG quality for the
+   largest file under the cap; downscale only if even low quality
+   is too big; pad (disclosed) only if max quality is still under
+   the minimum. */
+async function encodeInRange(tw, th, minKB, maxKB) {
+  const minBytes = minKB * 1024, maxBytes = maxKB * 1024;
+  let w = tw, h = th, blob = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const canvas = renderTo(document.createElement('canvas'), w, h);
+    let lo = 0.05, hi = 0.98, best = null;
+    for (let i = 0; i < 9; i++) {
+      const quality = (lo + hi) / 2;
+      const b = await canvasToBlob(canvas, quality);
+      if (b.size <= maxBytes) { best = b; lo = quality; } else hi = quality;
+    }
+    if (best) { blob = best; break; }
+    w = Math.round(w * 0.8); h = Math.round(h * 0.8);
+  }
+  if (!blob) throw new Error('File max KB ke andar nahi aa payi — chhota size try karo.');
+  let bytes = new Uint8Array(await blob.arrayBuffer());
+  let padded = false;
+  if (bytes.length < minBytes) {
+    bytes = padJpegBytes(bytes, Math.min(maxBytes, minBytes + 512));
+    padded = true;
+  }
+  return { bytes, width: w, height: h, padded };
+}
+
+let lastUrl = null, lastFile = null;
+$('create').addEventListener('click', async () => {
+  const { w, h, minKB, maxKB } = targetSize();
+  const btn = $('create');
+  btn.disabled = true; btn.textContent = 'Ban raha hai…';
+  try {
+    const r = await encodeInRange(w, h, minKB, maxKB);
+    const preset = currentPreset();
+    const base = preset.id === 'upsc-photo' ? 'photo'
+      : preset.id === 'upsc-signature' ? 'signature'
+      : imgName + '-' + preset.id;
+    lastFile = new File([r.bytes], base + '.jpg', { type: 'image/jpeg' });
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(lastFile);
+    const dl = $('download');
+    dl.href = lastUrl; dl.download = base + '.jpg';
+    dl.textContent = '⬇ Download ' + base + '.jpg';
+    const inRange = r.bytes.length >= minKB * 1024 && r.bytes.length <= maxKB * 1024;
+    $('resultKB').textContent = formatKB(r.bytes.length) + (inRange ? ' ✓' : '');
+    $('resultInfo').innerHTML =
+      r.width + ' × ' + r.height + ' px · JPG' +
+      (inRange
+        ? ' · <strong>tumhari ' + minKB + '–' + maxKB + ' KB range ke andar hai</strong>'
+        : ' · target range ke bahar hai — notification ka size check karo') +
+      (r.width !== w ? '<br>Max KB me laane ke liye dimensions chhote kiye gaye.' : '') +
+      (r.padded ? '<br>Note: image khud portal ke minimum se chhoti thi, isliye standard JPEG padding jodi gayi taaki minimum KB pura ho. Pixels bilkul nahi badle.' : '');
+    const shareBtn = $('share');
+    shareBtn.hidden = !(navigator.canShare && navigator.canShare({ files: [lastFile] }));
+    $('result').style.display = 'block';
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) {
+    $('resultKB').textContent = '';
+    $('resultInfo').textContent = err.message;
+    $('result').style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Exact KB file banao — free';
+  }
+});
+$('share').addEventListener('click', async () => {
+  if (!lastFile) return;
+  try {
+    await navigator.share({ files: [lastFile], title: 'FormReady India' });
+  } catch (e) { /* user cancelled — nothing to do */ }
+});
+
+applyPreset();
+</script>
+</body></html>
